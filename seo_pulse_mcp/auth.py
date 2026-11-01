@@ -45,6 +45,8 @@ GOOGLE_SCOPES = ("openid", "email", *GSC_SCOPES, *GA4_SCOPES)
 READ_SCOPES = (*GSC_SCOPES, *GA4_SCOPES)
 SCOPE = "seo-pulse.read"
 CALLBACK_PATH = "/oauth/google/callback"
+GEMINI_REDIRECT_HOST = "vertexaisearch.cloud.google.com"
+GEMINI_REDIRECT_URI = f"https://{GEMINI_REDIRECT_HOST}/oauth-redirect"
 CONTACT = "me@lslabs.tw"
 
 STATE_TTL = 600
@@ -179,6 +181,8 @@ class StatelessOAuthProvider:
     def _redirect_allowed(self, uri):
         parsed = urlparse(str(uri))
         host = (parsed.hostname or "").lower()
+        if host == GEMINI_REDIRECT_HOST or host.endswith("." + GEMINI_REDIRECT_HOST):
+            return GEMINI_REDIRECT_HOST in self.redirect_hosts and str(uri) == GEMINI_REDIRECT_URI
         if parsed.scheme == "http":
             return host in ("127.0.0.1", "localhost", "::1")
         return parsed.scheme == "https" and (host in self.redirect_hosts

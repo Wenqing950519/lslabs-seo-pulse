@@ -19,15 +19,21 @@ def _window(start, end):
 
 
 def _change(now, old):
-    return (now / old - 1) * 100 if old else None
+    return (now / old - 1) * 100 if now is not None and old else None
 
 
 def _gsc_totals(rows):
+    if not rows:
+        return dict.fromkeys(("clicks", "impressions", "ctr", "position"))
     site = aggregate(rows).get("site", {})
-    return {k: site.get(k, 0) for k in ("clicks", "impressions", "ctr", "position")}
+    if not site.get("impressions"):
+        site.update(ctr=None, position=None)
+    return {k: site.get(k) for k in ("clicks", "impressions", "ctr", "position")}
 
 
 def _ga4_totals(rows, ai_sources):
+    if not rows:
+        return dict.fromkeys(("sessions", "organic_sessions", "google_organic_sessions", "ai_sessions", "key_events"))
     def total(metric, keep=lambda r: True):
         return sum(r.get(metric, 0) for r in rows if keep(r))
     organic = lambda r: r.get("sessionDefaultChannelGroup") == "Organic Search"
@@ -41,9 +47,49 @@ def _ga4_totals(rows, ai_sources):
 def _movers(rows, old_rows, dimension, origin):
     new, old = aggregate(rows, dimension, origin), aggregate(old_rows, dimension, origin)
     ranked = sorted(new.items(), key=lambda kv: (-kv[1]["clicks"], -kv[1]["impressions"], kv[0]))
-    return [{"entity": key, "clicks": item["clicks"], "previous_clicks": old.get(key, {}).get("clicks", 0),
-             "impressions": item["impressions"], "position": round(item["position"], 1)}
+    return [{"entity": key, "clicks": item["clicks"], "previous_clicks": old.get(key, {}).get("clicks"),
+             "impressions": item["impressions"],
+             "position": round(item["position"], 1) if item["impressions"] else None}
             for key, item in ranked[:TOP_MOVERS]]
+
+
+def read_ga4_report(connector, start, end, settings, production_hosts=None):
+    """Read a request-local bundle; never infer clean data from missing metadata."""
+    read = getattr(connector, "report_with_metadata", None)
+    if callable(read):
+        result = read(start, end)
+    else:
+        result = {"rows": connector.report(start, end), "metadata": {"available": False, "pages": []}}
+    raw, metadata = result["rows"], result["metadata"]
+    rows, quality = clean_hosts(raw, production_hosts, settings)
+    pages = metadata.get("pages", [])
+    flags = []
+    if not metadata.get("available") or not pages:
+        flags.append("未取得完整 GA4 品質資訊，資料完整度未知。")
+    for page in pages:
+        if page is None:
+            flags.append("未取得完整 GA4 品質資訊，資料完整度未知。")
+            continue
+        if page.get("subject_to_thresholding") is None:
+            flags.append("GA4 未回傳資料門檻旗標，是否受門檻限制未知。")
+        if page.get("subject_to_thresholding"):
+            flags.append("GA4 套用資料門檻；可能隱藏部分資料，不能據此確認是否確有缺漏。")
+        if page.get("data_loss_from_other_row"):
+            flags.append("GA4 高基數資料已合併至 (other)，明細不完整。")
+        if page.get("sampling_metadatas"):
+            flags.append("GA4 回傳取樣資訊，請先檢查 sampling_metadatas。")
+        if page.get("data_truncation_reasons"):
+            flags.append("GA4 回傳資料截斷資訊，請檢查 data_truncation_reasons。")
+        if page.get("empty_reason"):
+            flags.append(f"GA4 空報表原因：{page['empty_reason']}。")
+    zones = {page.get("time_zone") for page in pages if page is not None}
+    zone = next(iter(zones)) if len(zones) == 1 and None not in zones and metadata.get("available") else None
+    if not zone:
+        flags.append("GA4 資源時區未取得或分頁不一致。")
+    flags = list(dict.fromkeys(flags))
+    quality.update(ga4_metadata=metadata, ga4_warnings=flags, ga4_evaluable=not flags,
+                   time_zone=zone, rows_returned=len(raw))
+    return rows, quality
 
 
 def build_weekly_report(gsc, ga4, settings, end_date=None, top_n=20, now=None, rules=None,
@@ -62,20 +108,31 @@ def build_weekly_report(gsc, ga4, settings, end_date=None, top_n=20, now=None, r
     iso = lambda window: (window[0].isoformat(), window[1].isoformat())
     gsc_now = gsc.query(*iso(current), GSC_DAILY)
     gsc_old = gsc.query(*iso(previous), GSC_DAILY)
+    # Property controls include anonymized/omitted-query traffic; diagnostics do not.
+    site_now = gsc.query(*iso(current), ["date"])
+    site_old = gsc.query(*iso(previous), ["date"])
     # Baseline is a weekly average of the four weeks before the current one, never their sum.
     baseline_rows = gsc.query(*iso(baseline_window), ["query", "page"])
-    baseline_days = {r["date"] for r in gsc.query(*iso(baseline_window), ["date"])}
+    baseline_site = gsc.query(*iso(baseline_window), ["date"])
+    baseline_days = {r["date"] for r in baseline_site}
     baseline = None
-    if baseline_rows:
-        baseline = {"gsc": [{**r, "clicks": r["clicks"] / BASELINE_WEEKS,
-                             "impressions": r["impressions"] / BASELINE_WEEKS} for r in baseline_rows]}
+    if baseline_site or baseline_rows:
+        average = lambda rows: [{**r, "clicks": r["clicks"] / BASELINE_WEEKS,
+                                 "impressions": r["impressions"] / BASELINE_WEEKS} for r in rows]
+        baseline = {"gsc": average(baseline_rows), "gsc_site": average(baseline_site)}
 
     # Measure data quality on raw rows before anomaly detection rechecks hosts.
-    ga_now, quality_now = clean_hosts(ga4.report(*iso(current)), production_hosts, settings=settings)
-    ga_old, quality_old = clean_hosts(ga4.report(*iso(previous)), production_hosts, settings=settings)
+    ga_now, quality_now = read_ga4_report(ga4, *iso(current), settings, production_hosts)
+    ga_old, quality_old = read_ga4_report(ga4, *iso(previous), settings, production_hosts)
+    same_ga4_timezone = bool(quality_now["time_zone"]) and quality_now["time_zone"] == quality_old["time_zone"]
+    ga4_evaluable = (quality_now["ga4_evaluable"] and quality_old["ga4_evaluable"]
+                     and same_ga4_timezone and bool(ga_now) and bool(ga_old))
 
-    findings = detect_anomalies({"gsc": gsc_now, "ga4": ga_now, "baseline": baseline, "data_quality": quality_now},
-                                {"gsc": gsc_old, "ga4": ga_old}, rules, settings)
+    findings = detect_anomalies({"gsc": gsc_now, "gsc_site": site_now, "ga4": ga_now,
+                                "baseline": baseline, "data_quality": quality_now,
+                                "ga4_evaluable": ga4_evaluable, "cross_source_comparable": False},
+                                {"gsc": gsc_old, "gsc_site": site_old, "ga4": ga_old,
+                                 "data_quality": quality_old}, rules, settings)
     for item in findings:
         item.pop("data_quality", None)
 
@@ -83,14 +140,28 @@ def build_weekly_report(gsc, ga4, settings, end_date=None, top_n=20, now=None, r
     if baseline is None:
         not_evaluated.append({"rules": "A1/A2/A8", "reason": "前四週沒有 GSC 資料，無法比較 baseline。"})
     elif len(baseline_days) < 7 * BASELINE_WEEKS:
-        warnings.append(f"baseline 只有 {len(baseline_days)}/{7 * BASELINE_WEEKS} 天有資料，週平均可能偏低。")
-    current_days = {r["date"] for r in gsc_now}
-    if gsc_now and len(current_days) < 7:
-        warnings.append(f"本週 GSC 只有 {len(current_days)}/7 天有資料；可能尚未更新或確實無曝光，請確認後再下結論。")
+        warnings.append(f"baseline 只有 {len(baseline_days)}/{7 * BASELINE_WEEKS} 天回傳控制列；無列日期可能無曝光或資料未取得，不能斷定缺漏。")
+    current_days = {r["date"] for r in site_now}
+    if site_now and len(current_days) < 7:
+        warnings.append(f"本週 GSC 只有 {len(current_days)}/7 天回傳控制列；無列日期可能無曝光或資料未取得，請確認後再下結論。")
+    if not site_now or not site_old or not baseline_site:
+        not_evaluated.append({"rules": "A1/A2", "reason": "本週、上週或 baseline 缺少全站控制資料；不以明細或零值代替。"})
     if not gsc_now:
-        not_evaluated.append({"rules": "A3-A9/A14", "reason": "本週沒有 GSC 資料。"})
-    if not (ga_now or ga_old):
-        not_evaluated.append({"rules": "A10-A13", "reason": "兩週都沒有正式網域的 GA4 資料。"})
+        not_evaluated.append({"rules": "A3-A6/A8/A9", "reason": "本週沒有回傳 GSC 診斷明細，不代表全站零流量。"})
+    if not gsc_old:
+        not_evaluated.append({"rules": "A3/A4/A7", "reason": "上週沒有回傳 GSC 診斷明細，無法建立頁面／查詢的跨期比較。"})
+    if not site_now:
+        not_evaluated.append({"rules": "A14（GSC）", "reason": "本週沒有 GSC 控制列，無法辨識日期觀測中斷。"})
+    if not ga4_evaluable or not ga_now or not ga_old:
+        not_evaluated.append({"rules": "A10-A12/A14（GA4）", "reason": "GA4 品質資訊不足、受限制、兩期時區不可比較或任一期沒有正式網域列；不推定零值跌幅或追蹤故障。"})
+    not_evaluated.append({"rules": "A13", "reason": "尚未核對 GSC 屬性與 GA4 主機範圍、來源時區；clicks 與 sessions 不能直接對帳。"})
+    for label, quality in (("本週", quality_now), ("上週", quality_old)):
+        warnings.extend(f"{label}：{warning}" for warning in quality["ga4_warnings"])
+    if not same_ga4_timezone:
+        warnings.append("GA4 兩期時區不同或未知，停止週對週比較。")
+    if not ga4_evaluable:
+        warnings.append("GA4 表格只列 API 回傳的觀測值，完整度或兩期可比性未確認，變化百分比不予計算。")
+    warnings.append("GSC 頁面／查詢為 API 回傳的診斷明細，可能省略匿名或其他列；不能加總為全站、推定未回傳項目為零或計算可信覆蓋率。")
     if quality_now["pollution_warning"]:
         warnings.append(f"資料污染警告：本週 GA4 有 {quality_now['pollution_ratio']:.0%} sessions 來自非正式網域。")
     # A chosen host list is a scope decision; only prompt when hosts were derived from site_url.
@@ -101,17 +172,26 @@ def build_weekly_report(gsc, ga4, settings, end_date=None, top_n=20, now=None, r
 
     origin = settings.canonical_origin
     ai_sources = (rules or {}).get("ai_sources", RULES["ai_sources"])
-    gsc_totals = {"current": _gsc_totals(gsc_now), "previous": _gsc_totals(gsc_old),
-                  "baseline_weekly_avg": _gsc_totals(baseline["gsc"]) if baseline else None}
+    gsc_totals = {"current": _gsc_totals(site_now), "previous": _gsc_totals(site_old),
+                  "baseline_weekly_avg": _gsc_totals(baseline["gsc_site"]) if baseline_site else None}
     gsc_totals["change_pct"] = {k: _change(gsc_totals["current"][k], gsc_totals["previous"][k])
                                 for k in gsc_totals["current"]}
-    ga4_totals = {"current": _ga4_totals(ga_now, ai_sources), "previous": _ga4_totals(ga_old, ai_sources)}
-    ga4_totals["change_pct"] = {k: _change(ga4_totals["current"][k], ga4_totals["previous"][k])
+    ga4_totals = {"current": _ga4_totals(ga_now, ai_sources),
+                  "previous": _ga4_totals(ga_old, ai_sources)}
+    ga4_totals["change_pct"] = {k: _change(ga4_totals["current"][k], ga4_totals["previous"][k]) if ga4_evaluable else None
                                 for k in ga4_totals["current"]}
     return {
         "site": origin,
         "fixture": settings.connector == "fixture",
         "timezone": settings.timezone,
+        "data_scope": {"gsc": {"aggregation": "byProperty", "dimensions": ["date"],
+                                "timezone": "America/Los_Angeles", "site_url": settings.gsc_site_url,
+                                "details": "returned_query_page_rows"},
+                       "ga4": {"production_hosts": list(settings.production_hosts),
+                               "periods_comparable": ga4_evaluable,
+                               "current_timezone": quality_now["time_zone"],
+                               "previous_timezone": quality_old["time_zone"]},
+                       "cross_source_comparable": False},
         "periods": {"current": _window(*current), "previous": _window(*previous),
                     "baseline": {**_window(*baseline_window), "weeks": BASELINE_WEEKS}},
         "totals": {"gsc": gsc_totals, "ga4": ga4_totals},

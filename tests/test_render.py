@@ -50,7 +50,7 @@ def test_markdown_real_data_and_empty_findings(report):
     md = render_markdown(real)
     assert '以下為假資料示範' not in md  # fixture query text itself contains 假資料
     assert '本週沒有觸發任何規則' in md
-    assert '未發現資料品質問題' in md
+    assert '不代表所有資料均已驗證' in md
 
 
 def test_markdown_formats_missing_change_and_escapes_pipes(report):
@@ -59,7 +59,7 @@ def test_markdown_formats_missing_change_and_escapes_pipes(report):
             'findings': [finding(entity='a|b', change_pct=None)], 'findings_total': 1,
             'not_evaluated': [{'rules': 'A1/A2/A8', 'reason': '前四週沒有 GSC 資料。'}]}
     md = render_markdown(real)
-    assert '| 點擊 | 28 | 70 | 上週無資料 |' in md
+    assert '| 點擊 | 28 | 70 | 無法計算 |' in md
     assert 'a\\|b' in md
     assert '- 未評估 A1/A2/A8：前四週沒有 GSC 資料。' in md
 

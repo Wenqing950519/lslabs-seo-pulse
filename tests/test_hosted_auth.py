@@ -15,7 +15,7 @@ from cryptography.fernet import Fernet
 from starlette.testclient import TestClient
 
 from seo_pulse_mcp import server
-from seo_pulse_mcp.auth import CODE_TTL, TokenCodec
+from seo_pulse_mcp.auth import CODE_TTL, TokenCodec, StatelessOAuthProvider
 from seo_pulse_mcp.caller import current_caller
 from seo_pulse_mcp.hosting import HostedConfig, build_app, uvicorn_config
 from shared_state_fixture import sqlite_store
@@ -293,10 +293,54 @@ def test_removed_from_invite_list_loses_access(client_for):
     assert response.status_code == 401
 
 
+def test_go_live_flag_admits_any_account_and_rollback_restores_the_invite_list(client_for, tmp_path):
+    # Go-live keeps SEO_PULSE_ALLOWED_EMAILS and only adds SEO_PULSE_OPEN_SIGNUP=1 (update-env-vars).
+    store = sqlite_store(tmp_path / "go-live.db")
+    public = client_for(config(SEO_PULSE_OPEN_SIGNUP="1"), google_transport(email="stranger@example.com"), store)
+    _, _, _, issued = tokens(public)
+    init = {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "t", "version": "1"}}
+    assert rpc(public, "initialize", init, token=issued["access_token"])[0].status_code == 200
+    assert rpc(public, "initialize", init)[0].status_code == 401
+    # Rollback removes only the flag: the stranger's live token stops working, invited accounts keep theirs.
+    invite_only = client_for(config(), state_store=store)
+    assert rpc(invite_only, "initialize", init, token=issued["access_token"])[0].status_code == 401
+    _, _, _, invited = tokens(invite_only)
+    assert rpc(invite_only, "initialize", init, token=invited["access_token"])[0].status_code == 200
+
+
 def test_untrusted_redirect_hosts_cannot_register(client_for):
     client = client_for()
     assert register(client, "https://attacker.example/callback").status_code == 400
     assert register(client, "http://127.0.0.1:6274/oauth/callback").status_code == 201
+
+
+def test_gemini_enterprise_redirect_is_exactly_allowed():
+    provider = StatelessOAuthProvider.__new__(StatelessOAuthProvider)
+    provider.redirect_hosts = set(config().redirect_hosts)
+    assert provider._redirect_allowed("https://vertexaisearch.cloud.google.com/oauth-redirect")
+    assert not provider._redirect_allowed("https://vertexaisearch.cloud.google.com/other")
+    assert not provider._redirect_allowed("https://evil.vertexaisearch.cloud.google.com/oauth-redirect")
+    assert not provider._redirect_allowed("https://vertexaisearch.cloud.google.com/oauth-redirect?next=evil")
+
+
+@pytest.mark.parametrize("hosts, expected", [
+    ("only.example.com", 400),
+    ("only.example.com,vertexaisearch.cloud.google.com", 201),
+])
+def test_gemini_redirect_respects_custom_host_policy(client_for, hosts, expected):
+    client = client_for(config(SEO_PULSE_ALLOWED_REDIRECT_HOSTS=hosts))
+    assert register(client, "https://only.example.com/callback").status_code == 201
+    assert register(client, CHATGPT_REDIRECT).status_code == 400
+    assert register(client, "https://vertexaisearch.cloud.google.com/oauth-redirect").status_code == expected
+    for uri in (
+        "https://vertexaisearch.cloud.google.com/other",
+        "https://vertexaisearch.cloud.google.com/oauth-redirect?next=evil",
+        "https://vertexaisearch.cloud.google.com/oauth-redirect#fragment",
+        "https://user@vertexaisearch.cloud.google.com/oauth-redirect",
+        "https://evil.vertexaisearch.cloud.google.com/oauth-redirect",
+        "http://vertexaisearch.cloud.google.com/oauth-redirect",
+    ):
+        assert register(client, uri).status_code == 400
 
 
 def test_tampered_or_foreign_tokens_are_rejected(client_for):

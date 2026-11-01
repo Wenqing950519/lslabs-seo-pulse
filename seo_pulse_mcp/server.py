@@ -44,12 +44,12 @@ except ImportError:
 from .caller import Caller, current_caller
 from .connectors import get_connectors
 from .connectors.fixture import FixtureGSCConnector
-from .hosts import exclude_hosts, clean_hosts
+from .hosts import exclude_hosts
 from .anomalies import detect_anomalies as calculate_anomalies
 
 from .branding import DISPLAY_NAME, ICON_URL, PACKAGE_VERSION, WEBSITE_URL
 from .render import render_markdown
-from .report import build_weekly_report
+from .report import build_weekly_report, read_ga4_report
 from .resources import validate_site_url, validate_property_id, resolve_production_hosts, resolve_report_settings
 from .runtime import ToolRuntime
 from .settings import load_settings
@@ -61,6 +61,8 @@ INSTRUCTIONS = """使用繁體中文回覆。開始前先 list_sites 驗證看�
 指定網站與資源：GSC 工具（gsc_query、gsc_compare_weeks、weekly_report）可傳 site_url（例如 sc-domain:example.com 或 https://example.com/）；GA4 工具（ga4_report、ga4_compare_weeks、weekly_report）可傳 property_id（純數字的 GA4 資源 ID），可用 list_ga4_properties 查詢。本機版沒傳時退回伺服器環境變數；雲端版沒有預設網站，要先 list_sites 與 list_ga4_properties，再明確帶 site_url 與 property_id。
 
 periods、totals 中 fixture 為 true 時代表接的是假資料，回答與週報都要明說是示範資料，不是真實流量。
+
+數據口徑以 data_scope 與 data_quality 為準。GSC 全站數字來自獨立控制查詢，不可用 query/page 明細加總取代；未回傳的日期、頁面或查詢不代表零。null、「—」與「無法計算」均不可補成 0 或 -100%。GA4 品質未知、受限制或跨期時區不同時，只能描述觀測值，不可推算週對週變化。not_evaluated 不代表已檢查無異常；週報的 A13 尚未核對跨來源口徑。GSC 日期採美國太平洋時區、GA4 採資源時區，timezone 只用來選預設日期。
 
 建議只能引用這份週報表格裡的數字與 docs/rules.md 的規則定義；不要引用任何外部研究、產業報告或其他統計來源。向使用者提到這份週報時，說明它由 LS-Labs SEO Pulse 產生。"""
 
@@ -138,7 +140,10 @@ def list_ga4_properties() -> list[dict]:
 @_tool("查詢 GSC 數據")
 def gsc_query(start_date: str, end_date: str, dimensions: list[str],
               filters: dict | None = None, site_url: str | None = None) -> list[dict]:
-    """Inclusive ISO dates; exact-match dimension filters.
+    """Inclusive ISO dates in GSC's America/Los_Angeles timezone; exact-match filters.
+
+    query/page rows may omit traffic and must not be summed as site totals.
+    Use unfiltered dimensions=["date"] for property totals; missing rows are not confirmed zeros.
 
     site_url: 選填，例如 sc-domain:example.com 或 https://example.com/；
     省略時使用伺服器環境變數 SEO_PULSE_GSC_SITE_URL。
@@ -161,18 +166,24 @@ def _ga4_request(property_id, production_hosts, site_url):
 
 @_tool("查詢 GA4 報表")
 def ga4_report(start_date: str, end_date: str, property_id: str | None = None,
-               production_hosts: list[str] | str | None = None, site_url: str | None = None) -> list[dict]:
+               production_hosts: list[str] | str | None = None, site_url: str | None = None,
+               include_metadata: bool = False) -> list[dict] | dict:
     """Return GA4 rows after excluding local and configured test hosts.
 
     property_id: 選填，純數字的 GA4 資源 ID；省略時使用伺服器環境變數 SEO_PULSE_GA4_PROPERTY_ID。
     production_hosts: 選填，正式網域清單（list 或逗號分隔字串）；省略時從 site_url 推導，
     再退回伺服器環境變數 SEO_PULSE_PRODUCTION_HOSTS。
     site_url: 選填，對應的 GSC 屬性，用來推導正式網域與同網域子網域。
+    include_metadata: 分析時請設 true，回傳 rows 與 data_quality（取樣、門檻、時區等）；
+    預設 false 保留舊版 list，該格式不包含品質資訊，不可據此認定資料完整。
     """
     property_id, settings = _ga4_request(property_id, production_hosts, site_url)
     hosts = settings.production_hosts
     _, ga4 = get_connectors(settings, property_id=property_id, production_hosts=hosts)
-    return exclude_hosts(ga4.report(start_date, end_date), hosts, settings)
+    if not include_metadata:
+        return exclude_hosts(ga4.report(start_date, end_date), hosts, settings)
+    rows, quality = read_ga4_report(ga4, start_date, end_date, settings, hosts)
+    return {"rows": rows, "data_quality": quality}
 
 
 def week_ranges(end_date):
@@ -187,6 +198,7 @@ def gsc_compare_weeks(end_date: str, dimensions: list[str] | None = None,
     """Compare seven days ending on end_date with preceding seven days.
 
     site_url: 選填，用法與 gsc_query 相同。
+    預設為不完整的 query/page 診斷明細，不是全站總數；查全站請傳 dimensions=["date"] 且不加 filters。
     """
     site_url = validate_site_url(site_url)
     start, end, prior_start, prior_end = week_ranges(end_date)
@@ -201,20 +213,26 @@ def ga4_compare_weeks(end_date: str, property_id: str | None = None,
     """Compare filtered GA4 rows for adjacent inclusive seven-day windows.
 
     property_id、production_hosts、site_url：選填，用法與 ga4_report 相同。
+    data_quality 保留每期 Google 品質 metadata；日期依各期 GA4 資源時區。
     """
     property_id, settings = _ga4_request(property_id, production_hosts, site_url)
     hosts = settings.production_hosts
     start, end, prior_start, prior_end = week_ranges(end_date)
     _, connector = get_connectors(settings, property_id=property_id, production_hosts=hosts)
-    current, current_quality = clean_hosts(connector.report(start, end), hosts, settings)
-    previous, previous_quality = clean_hosts(connector.report(prior_start, prior_end), hosts, settings)
+    current, current_quality = read_ga4_report(connector, start, end, settings, hosts)
+    previous, previous_quality = read_ga4_report(connector, prior_start, prior_end, settings, hosts)
     return {"current": current, "previous": previous,
             "data_quality": {"current": current_quality, "previous": previous_quality}}
 
 
 @_tool("偵測異常")
 def detect_anomalies(current: dict, previous: dict, rules: dict | None = None) -> list[dict]:
-    """Apply analyst A1–A14 rules; current.baseline is the prior four-week average."""
+    """Apply A1–A14; baseline is the prior four-week average.
+
+    gsc is diagnostic detail; supply gsc_site (unfiltered date-only rows) on each snapshot and
+    baseline for site rules. Missing rows are unknown. Pass per-period data_quality from GA4
+    tools; A13 requires explicit cross_source_comparable=true after verifying scope/timezone.
+    """
     return calculate_anomalies(current, previous, rules)
 
 
@@ -227,7 +245,9 @@ def weekly_report(end_date: str | None = None, top_n: int = 20,
                   site_url: str | None = None, property_id: str | None = None,
                   production_hosts: list[str] | str | None = None) -> dict | str:
     """產生週報資料（建議優先使用）。伺服器端一次抓取本週、上週與前四週 GSC／GA4，
-    清理測試主機、計算 baseline 週平均並套用 A1–A14 規則，只回傳精簡結果。
+    清理測試主機、計算 baseline 週平均並套用適用的 A1–A14 規則，只回傳精簡結果。
+    GSC 全站用獨立 date-only 控制查詢；query/page 僅診斷明細。GA4 品質 metadata
+    與來源時區另列；空資料為 null，不推定零。未核對跨來源範圍時不評估 A13。
 
     end_date: ISO 日期（YYYY-MM-DD），本週最後一天；省略時用報告時區今天減 GSC 延遲天數。
     top_n: 回傳的異常筆數上限（依優先序排序），findings_total 為總數。
@@ -237,7 +257,7 @@ def weekly_report(end_date: str | None = None, top_n: int = 20,
     production_hosts: 選填，GA4 正式網域清單（list 或逗號分隔字串）；省略時，若有給
     site_url 會從其網域推導（同時納入 www. 子網域），推導不出來才退回環境變數
     SEO_PULSE_PRODUCTION_HOSTS。
-    回傳 periods、totals（GSC／GA4 本週、上週、變化%）、data_quality、top_pages、
+    回傳 periods、totals（GSC／GA4 本週、上週、變化%）、data_quality、data_scope、top_pages、
     top_queries、findings、priority_counts、not_evaluated、warnings；fixture 為 true 時是假資料。
     format="markdown" 時改回傳排好版的繁中週報，數字表格由程式產生，只需替換「本週摘要」與
     「下週建議」兩段的引言佔位文字。

@@ -10,10 +10,10 @@ import sys
 from dataclasses import dataclass, field
 from urllib.parse import urlparse
 
-from .auth import (CALLBACK_PATH, SCOPE, AccessPolicy, StatelessOAuthProvider, TokenCodec)
+from .auth import (CALLBACK_PATH, GEMINI_REDIRECT_HOST, SCOPE, AccessPolicy, StatelessOAuthProvider, TokenCodec)
 from .branding import WEBSITE_URL
 
-DEFAULT_REDIRECT_HOSTS = ("chatgpt.com", "chat.openai.com", "claude.ai", "claude.com")
+DEFAULT_REDIRECT_HOSTS = ("chatgpt.com", "chat.openai.com", "claude.ai", "claude.com", GEMINI_REDIRECT_HOST)
 DEFAULT_ORIGINS = ("https://chatgpt.com", "https://chat.openai.com", "https://claude.ai")
 LANDING = f"{WEBSITE_URL}?utm_source=seo-pulse&utm_medium=server&utm_campaign=mcp-root"
 

@@ -229,3 +229,47 @@ UPDATE 2：補齊 credentials*.json、service-account*.json、tokens、node_modu
 ## 驗證結果
 
 pytest 全數通過（新增 `tests/test_events.py`）；tool-contract `--check` 通過（工具未變）。
+
+# 2026-10-22 0.3.1 數據口徑修復（本機，未部署）
+
+全站 GSC 數字先前由 query/page 診斷明細加總，可能把 API 省略列誤認為流量下滑；空列也會被當成零。現在本週、上週及前四週各自查詢無篩選 date-only、byProperty、Web、final 控制資料，全站總數與 A1/A2 使用控制列，明細只供頁面／查詢診斷。baseline 仍以 28 天總量除以 4，CTR 與平均排名分別依總點擊／曝光及曝光權重計算。
+
+沒有資料時回傳 null，Markdown 顯示「—」或「無法計算」；零曝光的 CTR 與排名未定義。缺少頁面列不觸發歸零跌幅；A7、A8、A14 改述為未回傳、新觀察與待查日期，不能推定曝光消失、首次曝光或追蹤故障。
+
+GA4 保留每個分頁的品質 metadata，包括空回應。品質缺失、門檻、取樣、other、截斷或跨期時區不一致時，保留觀測值但停止週對週百分比及相關異常評估；排除測試主機後無列也不推定正式站為零。`ga4_report(include_metadata=True)` 提供品質資訊，預設 list 介面仍保留；比較工具及週報帶回兩期資訊。
+
+週報分別顯示 GSC 太平洋時區與 GA4 資源時區；設定時區只用於選定預設日期。A13 在週報中列為未評估，直接異常工具需明確確認跨來源範圍才可啟用。同步 README、兩份 Skill、規則正本、版本及工具合約。
+
+依據：[GSC 完整資料限制](https://developers.google.com/webmaster-tools/v1/how-tos/all-your-data)、[Search Analytics query](https://developers.google.com/webmaster-tools/v1/searchanalytics/query)、[GA4 ResponseMetaData](https://developers.google.com/analytics/devguides/reporting/data/v1/rest/v1beta/ResponseMetaData)。測試使用本機 fixture 與 Google SDK 回應物件，不以本次測試宣稱已驗證線上 Google 資料或部署。
+
+驗證：先以失敗測試重現口徑問題，再修復。最終完整 pytest 為 **280 passed、1 skipped**；跳過項目為需另行啟用的真實 Firestore 整合測試。`scripts/generate_tool_contract.py --check` 通過；以官方 MCP SDK 實際啟動本機 stdio 子程序，驗證版本 0.3.1、週報 JSON／Markdown 與 `ga4_report(include_metadata=True)` 均成功，子程序已結束。既有與同步進行的授權／執行環境變更保留；該次本機驗證時尚未提交、推送或部署修復，後續部署另記於下節。
+
+# 2026-10-22 0.3.1 真實 Google 核對與部署
+
+使用既有 Google 授權，以自有測試網站與 GA4 資源核對本週、上週及前四週基線，共 **32 項檢查通過**。GSC 控制值與診斷明細存在差異，確認控制值不能由明細代替；GA4 正式主機篩選結果與獨立 API 端 hostName 篩選一致。實際回應未提供門檻旗標，品質維持未知，未產生週對週百分比或 GA4 異常。
+
+在已上線安全 tree 上加入口徑修復，13 個安全程式／設定／測試檔保持相同 blob；Firestore 依賴與部署設定保留。實際 Linux 映像完整測試 **302 passed、1 skipped**，工具合約一致。候選版 17 項驗收通過後切換正式流量，`pulse.lslabs.tw` 的 16 項驗收通過，包括映像、流量、資料庫健康、OAuth metadata 與未授權 MCP 拒絕。真實 Google 驗證在本機執行，發布包核心程式與驗證時雜湊一致；沒有宣稱另行完成雲端使用者 OAuth 登入後查詢。
+
+當日正式 revision：`seo-pulse-measurement-031-20261022`（100% 流量）；image digest：`sha256:064275bd916c58f0a13abffe9f044f4e96d7afc6cd76ef3cd211c1b6b19b1cd5`；Cloud Build：`adde7531-95b3-4280-91cb-3061d5d8a1d0`。安全回滾版本為 `seo-pulse-00007-hiy`。部署使用隔離發布包，未改預設 index；Git 提交另依後續紀錄。
+
+# 2026-10-22 0.3.2 公開自助安裝準備（本機，未發布）
+
+Google 審核 `analytics.readonly` 期間先備妥公開模式，通過後仍須開 flag、發布官網與驗收。Claude 網頁版套件的描述與 Skill 移除邀請制字樣；登入被拒或缺少權限時照實轉述並請使用者寫信到 me@lslabs.tw，不要求 token、不改走本機，因此回滾成邀請制時文字仍正確。主 Skill 的雲端版例子加上 Claude 網頁版。版本同步升為 0.3.2（pyproject、四份 manifest、uv.lock、branding 備援值、工具合約、版本測試）；該次公開安裝準備未改伺服器程式，當日正式環境為 0.3.1 的 `seo-pulse-measurement-031-20261022`。
+
+新增准入測試，固定上線設定的行為：保留 email allowlist 並設 `SEO_PULSE_OPEN_SIGNUP=1` 時，非受邀帳號可完成登入並呼叫 MCP；移除 flag 後，同一張已發出的憑證立即被拒，受邀帳號不受影響。套件測試要求 ZIP 不含「邀請」「試點」並帶 homepage。
+
+上線檢查清單與回滾指令寫在 [Google 送審資料](../docs/google-oauth-review.md)。查核發現正式流量固定指定 031 revision，單跑 `--update-env-vars` 不會把流量移到新 revision，清單改為建立無流量 revision、核對後切流量；回滾為把流量切回 031。
+
+官網（home repo）同步備妥：產品頁改為下載、上傳 Claude、Google 授權、查詢四步驟並提供 ZIP 下載；隱私權政策改寫 email 在公開模式的用途，列出 Anthropic Claude 與 OpenAI ChatGPT 為資料接收者並新增「AI App 的資料控制」，另加英文版 `/seo-pulse/privacy/en/`；條款移除邀請制。
+
+當日驗證：`claude plugin validate` 通過；套件、啟動、發布包、授權、共享准入、執行限制、伺服器與工具合約測試 85 passed；`generate_tool_contract.py --check` 通過；home `npm.cmd test` 171＋66 passed。該次準備未推送、部署或變更 Cloud Run 設定。
+
+# 2026-11-02 公開文件去識別與提交整理
+
+修正 Google 固定 OAuth callback 無條件繞過自訂轉址白名單的問題：預設清單包含正式主機，自訂清單排除後拒絕；明確加回也只接受固定完整 URI，不接受其他路徑、參數、片段、userinfo、子網域或 HTTP。先以 `/register` 回歸測試重現兩個失敗情境，再修正，保留既有 ChatGPT、Claude 與本機 loopback 行為。
+
+清除 Claude 安裝驗證與 Google 送審文件中的私人對話／影片網址、帳戶操作細節、資源清單數、真實 GA4 資源 ID 與 GSC／GA4 報表數字；保留驗證方法、結果、日期及未完成項目。部署紀錄保留技術驗收結果，不附工作區內的私人證據連結。
+
+最終本機完整 pytest：**312 passed、1 skipped**；跳過真實 Firestore 整合測試。工具合約 `--check` 通過，待提交檔案的憑證與私人連結掃描未發現命中。
+
+本次整理供 seo-pulse 程式與文件的本機 Git 提交；不包含 home repo 的工作，未推送、部署、開放公開註冊或重新查核 Google 審查狀態。公開切換仍須依上線清單另行授權、驗收。

@@ -10,8 +10,8 @@ SEO Pulse 是一個 MCP 伺服器，加上一份繁中週報 Skill。有兩種�
   - 本機版使用你自己建立的 Google OAuth 憑證，只申請 `webmasters.readonly` 和 `analytics.readonly` 兩個唯讀權限，token 存在你的電腦，不經過我們的伺服器。
   - 雲端版用 Google 帳號登入，申請相同的兩個唯讀權限，另加 `openid`、`email`。伺服器不在硬碟或資料庫保存任何 Google 授權或報表資料，見[隱私權政策](https://lslabs.tw/seo-pulse/privacy/)。
 - **推理用你自己的 AI**：週報由你已經在用的 AI 撰寫，工具本身不呼叫任何模型 API。
-- **異常判斷看得懂、測得到**：14 條異常規則（例如點擊驟降、排名掉出前 10、資料缺漏日）都是確定性計算，附單元測試，門檻可以自己覆寫。
-- **小站也不誤報**：每條規則都有最低流量門檻；GA4 會先排除 localhost 和測試網域的流量再計算。
+- **異常判斷看得懂、測得到**：14 條規則（例如點擊驟降、排名掉出前 10、日期觀測中斷）都是確定性計算，附單元測試；資料不足或口徑未確認時，會標示未評估，門檻可以自己覆寫。
+- **小樣本有最低量限制**：每條規則都有最低流量門檻；GA4 會先排除 localhost 和測試網域的流量再計算，缺資料不當成零流量。
 
 顯示名稱與週報頁尾以 `seo_pulse_mcp/branding.py` 為準；頁尾連到產品頁 [lslabs.tw/seo-pulse](https://lslabs.tw/seo-pulse/)。
 
@@ -145,9 +145,19 @@ export SEO_PULSE_HTTP_PORT=8000
 
 ## 工具
 
-主要工具：`weekly_report(end_date=None, top_n=20, format="json")`。`format="markdown"` 時回傳排好版的繁中週報：標題、期間、關鍵數字、資料品質、依 P0/P1/P2 分組的異常、熱門頁面與查詢都由程式產生，AI 只替換「本週摘要」與「下週建議」兩段的佔位文字，數字不經 AI 轉抄。JSON 模式由伺服器端一次抓取本週、上週（GSC 含每日 date/query/page）與前四週 baseline，GA4 只清理一次並保留資料品質，套用 A1–A14 後只回傳精簡結果：`periods`、`totals`（GSC／GA4 本週、上週、變化%、baseline 週平均）、`data_quality`、`top_pages`／`top_queries`、依優先序排序的 `findings`（最多 `top_n` 筆，`findings_total` 為總數）、`priority_counts`、`not_evaluated` 與 `warnings`。`end_date` 省略時以 `SEO_PULSE_TIMEZONE` 的今天減 `SEO_PULSE_GSC_LAG_DAYS` 天計算。baseline 為本週之前四週（含上週）的每週平均；有資料的天數不足 28 天、本週資料不足 7 天或 GA4 污染超過 20% 時列入 `warnings`。
+主要工具：`weekly_report(end_date=None, top_n=20, format="json")`。`format="markdown"` 時回傳排好版的繁中週報：標題、期間、關鍵數字、資料品質、依 P0/P1/P2 分組的發現、熱門頁面與查詢都由程式產生，AI 只替換「本週摘要」與「下週建議」兩段的佔位文字，數字不經 AI 轉抄。JSON 模式由伺服器端抓取本週、上週與前四週 baseline，保留來源口徑與 GA4 品質資訊，套用符合資料條件的 A1–A14 後回傳：`periods`、`totals`、`data_scope`、`data_quality`、`top_pages`／`top_queries`、依優先序排序的 `findings`（最多 `top_n` 筆，`findings_total` 為總數）、`priority_counts`、`not_evaluated` 與 `warnings`。
 
-追查用工具：`list_sites`、`list_ga4_properties`、`gsc_query(start_date,end_date,dimensions,filters,site_url)`、`gsc_compare_weeks(end_date,dimensions,filters,site_url)`、`ga4_report(start_date,end_date,property_id,production_hosts,site_url)`、`ga4_compare_weeks(end_date,property_id,production_hosts,site_url)`、`detect_anomalies(current,previous,rules)`。`list_ga4_properties` 透過 Google Analytics Admin API 列出可讀的 GA4 資源，GCP 專案需啟用該 API。日期為 ISO 格式且包含起訖日；比較工具取結束日起 7 天及前 7 天。GSC 維度支援 date/query/page、filters 為等值字典；排名以曝光加權，CTR 由點擊／曝光重算。這些工具回傳原始 rows，資料量大時請改用 `weekly_report`。
+`end_date` 省略時以 `SEO_PULSE_TIMEZONE` 的今天減 `SEO_PULSE_GSC_LAG_DAYS` 天選定日期。這個設定不會轉換來源資料的日界線：GSC 使用美國太平洋時區（`America/Los_Angeles`），GA4 使用各資源的 `time_zone`；兩者另列在 `data_scope`。baseline 是本週之前 28 天（含上週）的點擊／曝光總數除以 4；CTR 以該期間點擊除以曝光計算，平均排名以曝光加權，兩者不取每週或每日比率的算術平均。
+
+追查用工具：`list_sites`、`list_ga4_properties`、`gsc_query(start_date,end_date,dimensions,filters,site_url)`、`gsc_compare_weeks(end_date,dimensions,filters,site_url)`、`ga4_report(start_date,end_date,property_id,production_hosts,site_url,include_metadata)`、`ga4_compare_weeks(end_date,property_id,production_hosts,site_url)`、`detect_anomalies(current,previous,rules)`。`list_ga4_properties` 透過 Google Analytics Admin API 列出可讀的 GA4 資源，GCP 專案需啟用該 API。日期為 ISO 格式且包含起訖日；比較工具取結束日起 7 天及前 7 天。GSC 維度支援 date/query/page、filters 為等值字典。`ga4_report` 預設保留原本的 rows 清單介面，判讀前請使用 `include_metadata=True` 取得 rows 與 `data_quality`；`ga4_compare_weeks` 會保留兩期品質資訊。資料量大或需要完整週報時請用 `weekly_report`。
+
+### 數據口徑與未知值
+
+- **GSC 全站與明細分開查。** 本週、上週、baseline 的全站數字都使用無篩選、只有 `date` 維度的控制查詢，設定 `aggregationType=byProperty`、`type=web`、`dataState=final`。query／page 明細可能省略匿名或其他資料，只供診斷；不能加總成全站，也不能拿明細除以控制總數當成可信覆蓋率。[Google 說明](https://developers.google.com/webmaster-tools/v1/how-tos/all-your-data)
+- **空列不等於零。** 未回傳控制列、正式主機列或某個查詢時，不推定零流量或 −100% 跌幅；未知值回傳 `null`，Markdown 顯示「—」或「無法計算」。明確回傳的零點擊／零曝光仍可顯示為 0，但曝光為 0 時 CTR 與平均排名未定義。回傳日期不足 7／28 天會提示確認，不能單憑無列日期斷定缺漏或追蹤故障。
+- **GA4 品質限制跟著資料走。** 保存所有分頁的取樣、資料門檻、`(other)`、截斷、空報表原因與時區資訊。品質資訊缺失、出現上述限制或跨期時區不同時，保留受限觀測值與說明，不計算週對週變化，也不把它當成已完整評估。`subject_to_thresholding=true` 表示報表受門檻限制，不證明本次一定有資料被隱藏；其他旗標亦須依其含義解讀。[GA4 metadata](https://developers.google.com/analytics/devguides/reporting/data/v1/rest/v1beta/ResponseMetaData)
+- **明細規則只陳述觀察。** A7 是本期查詢未回傳，不能寫成曝光消失；A8 是本期新觀察到，不能寫成首次獲得曝光；A14 是前後有觀測的日期中斷或零值，不能直接判為資料故障。
+- **A13 在週報中預設未評估。** 尚未確認 GSC 屬性範圍、GA4 正式主機與來源時區是否一致，不直接對帳。即使另行確認可比較，GSC clicks 與 GA4 sessions 仍是不同指標，差值本身不證明追蹤錯誤。
 
 ### 指定網站與 GA4 資源（選填參數）
 
@@ -189,7 +199,7 @@ export SEO_PULSE_HTTP_PORT=8000
 | `SEO_PULSE_PRODUCTION_HOSTS` | `example.com` | GA4 正式網域白名單，逗號分隔；Google 模式必須設定 |
 | `SEO_PULSE_EXCLUDE_HOSTS` | 空 | 額外排除的主機 |
 | `SEO_PULSE_CANONICAL_ORIGIN` | `https://` + 第一個正式主機 | A9 正式網址 |
-| `SEO_PULSE_TIMEZONE` | `Asia/Taipei` | 預設結束日的時區（IANA 名稱） |
+| `SEO_PULSE_TIMEZONE` | `Asia/Taipei` | 用來選定預設結束日的時區，不改變 GSC／GA4 的來源日界線 |
 | `SEO_PULSE_GSC_LAG_DAYS` | `3` | GSC 資料延遲天數 |
 | `SEO_PULSE_CTR_BENCHMARKS_PATH` | 內建 JSON | A5 預期 CTR |
 
@@ -226,14 +236,17 @@ A9 以 `SEO_PULSE_CANONICAL_ORIGIN`（例如 `https://lslabs.tw`）判定正式�
 current = {
     "gsc": [{"date": "2026-10-11", "query": "範例", "page": "https://example.com/",
              "clicks": 10, "impressions": 100, "position": 8}],
+    "gsc_site": [{"date": "2026-10-11", "clicks": 20, "impressions": 200, "position": 6}],
     "ga4": [{"date": "2026-10-11", "hostName": "example.com", "sessions": 20,
              "keyEvents": 1, "sessionDefaultChannelGroup": "Organic Search",
              "sessionSource": "google"}],
-    "baseline": {"gsc": []}  # 前四週每週平均，不是合計；空陣列表示已知無曝光
+    "baseline": None  # 尚未取得；空陣列也不能表示已知無曝光
 }
 ```
 
-使用 `ga4_compare_weeks` 的已清理 rows 時，請把其 `data_quality.current` 放進 `current.data_quality`，否則排除比例會以已清理資料重算為 0。previous 同樣含 gsc/ga4；若缺少 baseline，A1/A2/A8 不評估。資料應取同一層級的每日 query/page 明細，勿混入已加總的全站列。A14 只判定前後日都有資料的中間缺漏日。A13 差異定義為 abs(GSC clicks − Google Organic sessions) / GSC clicks。GA4 異常分數依範本採全站 clicks 差值、無 clicks 時採 impressions/10；前 2 名依技術／資料置頂後的排序判定。缺少資料時不可宣稱已完整驗證所有規則。
+`gsc` 放同一層級的 query／page 診斷明細，`gsc_site` 放獨立 date-only 控制列，兩者不能混用。取得 baseline 後，以前 28 天的資料建立同樣的 `gsc`／`gsc_site` 結構，點擊與曝光除以 4；缺少 baseline 時 A1／A2／A8 不評估，全站控制不足時也不評估 A1／A2。
+
+使用 `ga4_compare_weeks` 的已清理 rows 時，把 `data_quality.current` 與 `data_quality.previous` 分別放進兩個 snapshot 的 `data_quality`，保留原始主機排除比例、來源時區與品質限制。未確認品質與跨期可比較性時，不根據 GA4 變化提出異常結論。A13 只有在呼叫端另行核對範圍與時區、明確傳入 `cross_source_comparable=True` 時才可評估；差異公式為 abs(GSC clicks − Google Organic sessions) / GSC clicks，不代表兩個指標應相等。規則優先序與限制以 `docs/rules.md` 為準，未評估不可寫成已檢查無異常。
 
 CTR 暫定值位於 `seo_pulse_mcp/config/ctr_benchmarks.json`，可用 `SEO_PULSE_CTR_BENCHMARKS_PATH` 或 `rules.ctr_benchmarks_path` 指向同格式 JSON，也可傳 `rules.expected_ctr_by_position`。這些值不是產業引用，累積 **4 週真實資料後須替換**為本站歷史中位數。
 

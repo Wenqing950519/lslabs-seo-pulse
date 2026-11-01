@@ -118,6 +118,101 @@ def test_ga4_mapping_paging_and_hosts():
     assert {'name': 'hostName'} in requests[0]['dimensions']
 
 
+def test_gsc_control_request_uses_property_aggregation_and_final_web_data():
+    client = Mock()
+    client.searchanalytics.return_value.query.return_value.execute.return_value = {'rows': []}
+    connector = g.GoogleGSCConnector(Mock(return_value=client), 'sc-domain:example.com')
+    with patch.object(creds, '_credentials', return_value='credentials'):
+        connector.query('2026-01-01', '2026-01-07', ['date'])
+    body = client.searchanalytics.return_value.query.call_args.kwargs['body']
+    assert body['aggregationType'] == 'byProperty'
+    assert body['type'] == 'web' and body['dataState'] == 'final'
+    assert body['dimensions'] == ['date'] and 'dimensionFilterGroups' not in body
+
+
+def test_ga4_metadata_keeps_quality_from_every_page():
+    from google.analytics.data_v1beta.types import RunReportResponse
+
+    def response(metadata):
+        return RunReportResponse(
+            rows=[{'dimension_values': [{'value': v} for v in
+                                       ['20260101', 'example.com', 'Organic Search', 'google']],
+                   'metric_values': [{'value': '12'}, {'value': '1.5'}]}],
+            row_count=2, metadata=metadata)
+
+    client = Mock()
+    client.run_report.side_effect = [
+        response({'sampling_metadatas': [{'samples_read_count': 40, 'sampling_space_size': 100}],
+                  'time_zone': 'Asia/Taipei', 'subject_to_thresholding': False}),
+        response({'data_loss_from_other_row': True, 'subject_to_thresholding': True,
+                  'time_zone': 'Asia/Taipei'})]
+    with patch.object(creds, '_credentials', return_value='credentials'):
+        result = g.GoogleGA4Connector(Mock(return_value=client), '123').report_with_metadata(
+            '2026-01-01', '2026-01-02')
+
+    assert len(result['rows']) == 2
+    assert result['metadata']['available'] is True
+    first, second = result['metadata']['pages']
+    assert first['sampling_metadatas'] == [{'samples_read_count': '40', 'sampling_space_size': '100'}]
+    assert first['subject_to_thresholding'] is False
+    assert second['subject_to_thresholding'] is True
+    assert second['data_loss_from_other_row'] is True
+    assert first['time_zone'] == second['time_zone'] == 'Asia/Taipei'
+    assert [c.kwargs['request']['offset'] for c in client.run_report.call_args_list] == [0, 1]
+    json.dumps(result)  # Metadata must remain JSON-serializable for MCP consumers.
+
+
+def test_ga4_empty_report_retains_metadata_without_leaking_to_next_request():
+    from google.analytics.data_v1beta.types import RunReportResponse
+
+    client = Mock()
+    client.run_report.side_effect = [
+        RunReportResponse(metadata={'empty_reason': 'NO_DATA', 'subject_to_thresholding': True,
+                                    'time_zone': 'America/Los_Angeles'}),
+        RunReportResponse()]
+    connector = g.GoogleGA4Connector(Mock(return_value=client), '123')
+    with patch.object(creds, '_credentials', return_value='credentials'):
+        empty = connector.report_with_metadata('2026-01-01', '2026-01-02')
+        unknown = connector.report_with_metadata('2026-01-03', '2026-01-04')
+
+    assert empty['rows'] == []
+    assert empty['metadata']['available'] is True
+    assert empty['metadata']['pages'][0]['empty_reason'] == 'NO_DATA'
+    assert empty['metadata']['pages'][0]['subject_to_thresholding'] is True
+    assert unknown == {'rows': [], 'metadata': {'available': False, 'pages': [None]}}
+
+
+def test_ga4_partial_metadata_keeps_known_pages_and_marks_unavailable():
+    from google.analytics.data_v1beta.types import RunReportResponse
+
+    client = Mock()
+    row = {'dimension_values': [{'value': v} for v in
+                               ['20260101', 'example.com', 'Organic Search', 'google']],
+           'metric_values': [{'value': '12'}, {'value': '1.5'}]}
+    client.run_report.side_effect = [
+        RunReportResponse(rows=[row], row_count=2, metadata={'data_loss_from_other_row': True}),
+        RunReportResponse(rows=[row], row_count=2)]
+    with patch.object(creds, '_credentials', return_value='credentials'):
+        result = g.GoogleGA4Connector(Mock(return_value=client), '123').report_with_metadata(
+            '2026-01-01', '2026-01-02')
+
+    assert result['metadata']['available'] is False
+    assert result['metadata']['pages'][0]['data_loss_from_other_row'] is True
+    assert result['metadata']['pages'][1] is None
+
+
+def test_ga4_legacy_connector_reports_unknown_metadata():
+    from seo_pulse_mcp.connectors.base import GA4Connector
+
+    class LegacyGA4(GA4Connector):
+        def report(self, start_date, end_date):
+            return [{'date': start_date, 'sessions': 12}]
+
+    result = LegacyGA4().report_with_metadata('2026-01-01', '2026-01-02')
+    assert result == {'rows': [{'date': '2026-01-01', 'sessions': 12}],
+                      'metadata': {'available': False, 'pages': []}}
+
+
 def test_cli_auth():
     from seo_pulse_mcp.server import main
     with patch('sys.argv', ['seo-pulse', 'auth']), patch.object(g, 'authenticate') as auth:

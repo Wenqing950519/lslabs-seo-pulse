@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "seo-pulse",
-  "version": "0.3.0",
+  "version": "0.3.2",
   "description": "唯讀讀取你的 Google Search Console 與 GA4，在對話裡產出繁體中文搜尋流量週報。",
   "author": {"name": "LS-Labs"},
   "license": "MIT",

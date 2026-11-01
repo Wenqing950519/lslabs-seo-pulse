@@ -14,7 +14,7 @@ from seo_pulse_mcp import server
 
 def _fake_connectors(monkeypatch):
     calls = []
-    gsc, ga4 = Mock(), Mock()
+    gsc, ga4 = Mock(), Mock(spec=['report'])
     gsc.query.return_value = []
     ga4.report.return_value = []
 

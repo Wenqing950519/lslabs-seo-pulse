@@ -108,7 +108,7 @@ def test_weekly_report_on_fixture_keeps_quality_and_is_compact():
     assert sum(report['priority_counts'].values()) == report['findings_total']
     assert all('data_quality' not in f for f in report['findings'])
     assert report['totals']['ga4']['current']['sessions'] == 140
-    assert report['not_evaluated'] == []
+    assert [item['rules'] for item in report['not_evaluated']] == ['A13']
 
 
 def test_weekly_report_lists_rules_without_baseline():

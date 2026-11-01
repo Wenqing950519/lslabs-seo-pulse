@@ -16,6 +16,8 @@ dist
 .codex-plugin
 .cursor-plugin
 .env
+.env.*
+*.env
 # Keeps stray credentials (client_secret*.json, tokens) out of the image; package data stays.
 *.json
 !seo_pulse_mcp/**/*.json

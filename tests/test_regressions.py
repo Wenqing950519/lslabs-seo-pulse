@@ -42,7 +42,8 @@ def test_compare_weeks_quality_survives_detect_anomalies():
     ga = server.ga4_compare_weeks('2026-10-11')
     assert ga['data_quality']['current']['pollution_warning']
     current = {'gsc': [], 'ga4': ga['current'], 'data_quality': ga['data_quality']['current']}
-    findings = server.detect_anomalies(current, {'gsc': [], 'ga4': ga['previous']})
+    findings = server.detect_anomalies(current, {'gsc': [], 'ga4': ga['previous'],
+                                                'data_quality': ga['data_quality']['previous']})
     assert findings
     assert all(f['data_quality'] == ga['data_quality']['current'] for f in findings)
 

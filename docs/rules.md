@@ -4,37 +4,39 @@
 
 ## 規則
 
-「本週／上週」指 `weekly_report` 的兩個連續 7 天區間；「前四週平均」指本週之前四週（含上週）的每週平均。最低量未達時不列出該發現。
+「本週／上週」指 `weekly_report` 的兩個連續 7 天區間；「前四週平均」指本週之前四週（含上週）的每週平均。最低量未達時不列出該發現。「全站」數值只來自獨立 `gsc_site` 控制查詢，不由 query／page 明細加總代替。
 
 | ID | 名稱 | 觸發條件 | 最低量 | 最低量計算對象 | 嚴重度 |
 |---|---|---|---|---|---|
-| A1 | 全站點擊下滑 | 全站 GSC 點擊比上週少 ≥30%，且比前四週平均少 ≥20%；沒有 baseline 時不評估 | 20 | 上週點擊 | high |
-| A2 | 全站曝光下滑 | 全站 GSC 曝光比上週少 ≥30%，且比前四週平均少 ≥20%；沒有 baseline 時不評估 | 200 | 上週曝光 | high |
-| A3 | 頁面點擊下滑 | 單一頁面點擊比上週少 ≥50% | 10 | 上週點擊 | medium |
+| A1 | 全站點擊下滑 | 全站 GSC 點擊比上週少 ≥30%，且比前四週平均少 ≥20%；任一期控制資料或 baseline 缺少時不評估 | 20 | 上週點擊 | high |
+| A2 | 全站曝光下滑 | 全站 GSC 曝光比上週少 ≥30%，且比前四週平均少 ≥20%；任一期控制資料或 baseline 缺少時不評估 | 200 | 上週曝光 | high |
+| A3 | 頁面點擊下滑 | 兩期均回傳同一頁面時，其明細點擊比上週少 ≥50% | 10 | 上週點擊 | medium |
 | A4 | 查詢掉出前 10 名 | 查詢上週平均排名在前 10，本週大於 10 | 20 | 上週曝光 | medium |
 | A5 | 前 10 名 CTR 偏低 | 本週排名在前 10，CTR 低於預期 CTR 的 50%（預期值見 `config/ctr_benchmarks.json`） | 100 | 本週曝光 | medium |
 | A6 | 排名 11–20 的機會查詢 | 本週平均排名介於 11 與 20 | 50 | 本週曝光 | low |
-| A7 | 查詢曝光歸零 | 上週有曝光的查詢本週曝光為 0 | 30 | 上週曝光 | medium |
-| A8 | 新出現的查詢 | 上週與前四週都沒有曝光，本週出現；沒有 baseline 時不評估 | 20 | 本週曝光 | info |
+| A7 | 查詢本期未回傳 | 上週有回傳的查詢本週未回傳；本期值與變化率未知，不代表曝光歸零 | 30 | 上週曝光 | medium |
+| A8 | 本期新觀察查詢 | 本週回傳、上週與前四週明細皆未回傳；前期值未知，不代表首次獲得曝光；沒有 baseline 時不評估 | 20 | 本週曝光 | info |
 | A9 | 非正式網址出現在搜尋結果 | GSC 網址的 scheme 或主機與 `SEO_PULSE_CANONICAL_ORIGIN` 不同（含 www 變體） | 1 | 該網址本週曝光 | medium |
 | A10 | 自然搜尋 sessions 下滑 | GA4 Organic Search sessions 比上週少 ≥30% | 30 | 上週 sessions | high |
 | A11 | 關鍵事件下滑 | GA4 關鍵事件比上週少 ≥40% | 5 | 上週關鍵事件 | high |
-| A12 | AI 來源流量變化 | AI 來源（chatgpt.com、perplexity.ai 等）sessions 從 0 出現，或增減 ≥50% | 5 | 本週與上週較大者 | info |
-| A13 | GSC 點擊與 GA4 自然搜尋落差 | \|GSC 點擊 − GA4 Google 自然搜尋 sessions\| ÷ GSC 點擊 > 50%，兩者都需 ≥20 | 20 | 兩者較小者 | low |
-| A14 | 資料缺漏日 | 本週某天 GSC 曝光或 GA4 sessions 為 0，但前一天與後一天都有資料；區間頭尾的缺漏不判定 | 0 | — | high |
+| A12 | AI 來源流量變化 | 兩期皆有 GA4 回傳資料時，AI 來源（chatgpt.com、perplexity.ai 等）sessions 從 0 出現，或增減 ≥50%；整期無 rows 不推定為 0 | 5 | 本週與上週較大者 | info |
+| A13 | GSC 點擊與 GA4 自然搜尋落差 | 呼叫端明確設 `cross_source_comparable=True`、兩期控制資料存在，且 \|GSC 控制點擊 − GA4 Google 自然搜尋 sessions\| ÷ GSC 控制點擊 > 50%，兩者都需 ≥20；週報尚未核對範圍時不評估 | 20 | 兩者較小者 | low |
+| A14 | 日期無回傳或零值（待查） | 本週某天 GSC 控制曝光或 GA4 sessions 未回傳或為 0，但前後一天均大於 0；只提示待查，不能判定資料缺漏或追蹤故障，區間頭尾不推定 | 0 | — | info |
 
 門檻集中在 `rules.py` 的 `minimums` 與 `thresholds`，可用 `detect_anomalies(rules=...)` 覆寫。
 
 ## 排序與優先序
 
-1. 分數 = 權重 ×（log10(1 + 影響量) + 1）× 信心。權重：high 3、medium 2、low 1、info 0.5。
-2. 影響量為本週與上週 GSC 點擊差；兩週都沒有點擊時改用曝光差 ÷ 10。
-3. 信心依最低量計算對象：≥ 3 倍最低量為 1.0，≥ 1.5 倍為 0.8，其餘 0.6。
-4. 排序時 A9、A14 一律置頂，其餘依分數由高到低。
-5. 優先序：A9、A14，以及排名前 2 且嚴重度為 high 者為 **P0**；A5、A6、A8、A12 與嚴重度 low 者為 **P2**；其餘為 **P1**。
+1. 有跨期可比較數值及 GSC 資料時，分數 = 權重 ×（log10(1 + 影響量) + 1）× 信心。權重：high 3、medium 2、low 1、info 0.5。缺少比較值或 GSC 資料時，分數為 0。
+2. `traffic_impact` 是 GSC 點擊差的絕對值；兩週都沒有點擊時改用曝光差的絕對值 ÷ 10。頁面／查詢規則取對應明細，站級與 GA4 規則取控制資料。GA4 規則沿用此值作排序代理，不代表 GA4 影響量或歸因。缺少比較用 GSC 資料時以 0 排序，不代表實際影響為零。
+3. `confidence` 依最低量計算對象：≥ 3 倍最低量為 1.0，≥ 1.5 倍為 0.8，其餘 0.6。這是流量門檻啟發值，不是統計信賴程度或因果確信。
+4. 排序時 A9 一律置頂，其餘依分數由高到低。A7、A8、A9 與 A14 無跨期差值，分數為 0；A9 仍依規則置頂。
+5. 優先序：A9，以及排名前 2 且嚴重度為 high 者為 **P0**；A5、A6、A8、A12、A14 與嚴重度 low 者為 **P2**；其餘為 **P1**。A14 永遠是待查觀察，不自動升為技術故障。
 
 ## 資料前提
 
-- GSC 需取同一層級的每日 query／page 明細，不可混入已加總的全站列；排名以曝光加權，CTR 由點擊 ÷ 曝光重算。
-- GA4 先依 `SEO_PULSE_PRODUCTION_HOSTS` 白名單清理，localhost、127.0.0.1 與 `SEO_PULSE_EXCLUDE_HOSTS` 一律排除；排除超過 20% 時發出資料污染警告。
-- 缺少資料的規則列在 `weekly_report` 的 `not_evaluated`，週報不可宣稱已檢查。
+- `gsc` 只放同一層級的每日 query／page 診斷明細；`gsc_site` 放獨立按日取得、無 query／page 欄位的 property 控制列，不可混放。`baseline.gsc_site` 為前四週每週平均。明細可能因匿名查詢或回傳限制而少於控制值，不能冒稱全站總量。[GSC 全量資料限制](https://developers.google.com/webmaster-tools/v1/how-tos/all-your-data)
+- 沒有回傳列保留未知值，不補為 0。A7 的本期與 A8 的前期為 `None`，變化率也為 `None`；A14 區分明確回傳 0 與未回傳的 `None`。明細發現標示 `scope=returned_details`，不能由少列推論整站故障。[Search Analytics 查詢說明](https://developers.google.com/webmaster-tools/v1/searchanalytics/query)
+- GA4 先依 `SEO_PULSE_PRODUCTION_HOSTS` 白名單清理，localhost、127.0.0.1 與 `SEO_PULSE_EXCLUDE_HOSTS` 一律排除。A10–A13 與 GA4 A14 需兩期 `data_quality.ga4_evaluable=True` 且 `time_zone` 均已知相同，或由呼叫端以兩期頂層 `ga4_evaluable=True` 明確確認可評估；完全未提供品質資料視為未知。任何頂層／內層 false，或已提供但未知／不一致的時區，都會停止評估，不能用頂層 true 覆蓋。A10–A12 另要求兩期均有清理後 rows。時區、抽樣、閾值等品質依 API metadata 判讀。[GA4 ResponseMetaData](https://developers.google.com/analytics/devguides/reporting/data/v1/rest/v1beta/ResponseMetaData)
+- A13 的明確 opt-in 表示呼叫端已核對期間、時區、網站範圍；GSC 點擊與 GA4 sessions 仍是不同指標，差異不是資料錯誤或因果結論。週報未完成此核對時列為未評估。
+- 缺少資料或品質限制的規則列在 `weekly_report` 的 `not_evaluated`，週報不可宣稱已檢查。

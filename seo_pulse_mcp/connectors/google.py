@@ -23,6 +23,17 @@ def _dates(start, end):
         raise ValueError("start_date must be <= end_date")
 
 
+def _ga4_metadata(response):
+    """Keep per-page API metadata; an absent message is unknown, not clean."""
+    proto = getattr(response, "_pb", None)
+    if proto is not None and not proto.HasField("metadata"):
+        return None
+    metadata = getattr(response, "metadata", None)
+    if metadata is None:
+        return None
+    return type(metadata).to_dict(metadata, preserving_proto_field_name=True)
+
+
 class GoogleGSCConnector(GSCConnector):
     def __init__(self, client_factory=None, site_url=None, credential_provider=None, credential_context=None):
         self.client_factory = client_factory or build
@@ -47,7 +58,10 @@ class GoogleGSCConnector(GSCConnector):
             raise RuntimeError("請設定 SEO_PULSE_GSC_SITE_URL（例如 sc-domain:example.com）。")
         client = self._client()
         body = {"startDate": start_date, "endDate": end_date,
-                "dimensions": list(dimensions), "rowLimit": 25000, "startRow": 0}
+                "dimensions": list(dimensions), "rowLimit": 25000, "startRow": 0,
+                "type": "web", "dataState": "final"}
+        if set(dimensions) <= {"date"} and not filters:
+            body["aggregationType"] = "byProperty"
         if filters:
             body["dimensionFilterGroups"] = [{"filters": [
                 {"dimension": key, "operator": "equals", "expression": value}
@@ -98,6 +112,9 @@ class GoogleGA4Connector(GA4Connector):
                 return result
 
     def report(self, start_date, end_date):
+        return self.report_with_metadata(start_date, end_date)["rows"]
+
+    def report_with_metadata(self, start_date, end_date):
         _dates(start_date, end_date)
         property_id = self.property_id or os.environ.get("SEO_PULSE_GA4_PROPERTY_ID")
         if not property_id:
@@ -105,7 +122,7 @@ class GoogleGA4Connector(GA4Connector):
         client = self.client_factory(credentials=self.credential_provider.get("ga4", self.credential_context))
         dimensions = ["date", "hostName", "sessionDefaultChannelGroup", "sessionSource"]
         metrics = ["sessions", "keyEvents"]
-        result, offset = [], 0
+        result, metadata_pages, offset = [], [], 0
         while True:
             response = client.run_report(request={
                 "property": f"properties/{property_id}",
@@ -113,6 +130,7 @@ class GoogleGA4Connector(GA4Connector):
                 "dimensions": [{"name": name} for name in dimensions],
                 "metrics": [{"name": name} for name in metrics],
                 "limit": 25000, "offset": offset})
+            metadata_pages.append(_ga4_metadata(response))
             for row in response.rows:
                 item = dict(zip(dimensions, (v.value for v in row.dimension_values)))
                 item["date"] = datetime.strptime(item["date"], "%Y%m%d").date().isoformat()
@@ -120,4 +138,6 @@ class GoogleGA4Connector(GA4Connector):
                 result.append(item)
             offset += len(response.rows)
             if not response.rows or offset >= response.row_count:
-                return result
+                return {"rows": result,
+                        "metadata": {"available": all(page is not None for page in metadata_pages),
+                                     "pages": metadata_pages}}
