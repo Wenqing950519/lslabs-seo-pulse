@@ -342,8 +342,8 @@ def serve(transport, host="127.0.0.1", port=8000, allow_unauthenticated_remote=F
     if transport != "http":
         raise ValueError(f"transport 必須是 stdio 或 http，目前是：{transport}")
     if env.get("SEO_PULSE_PUBLIC_URL"):
-        from .hosting import HostedConfig, run_hosted
-        run_hosted(HostedConfig.from_env(env), host, port)
+        from .hosted_http import HostedConfig, run_hosted
+        run_hosted(HostedConfig.from_env(env), host, port, build_mcp)
         return
     if host not in LOOPBACK_HOSTS and not allow_unauthenticated_remote:
         print(

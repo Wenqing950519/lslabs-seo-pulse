@@ -45,7 +45,7 @@ def validate(env):
     if env.get('GOOGLE_APPLICATION_CREDENTIALS') and not Path(env['GOOGLE_APPLICATION_CREDENTIALS']).expanduser().is_file():
         errors.append('GOOGLE_APPLICATION_CREDENTIALS: mounted credential file missing')
     try:
-        from seo_pulse_mcp.hosting import HostedConfig
+        from seo_pulse_mcp.hosted_http import HostedConfig
         from seo_pulse_mcp.auth import TokenCodec
     except ImportError:
         errors.append('dependencies: install locked google/hosted extras before checking')
