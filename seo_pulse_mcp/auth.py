@@ -152,7 +152,8 @@ def _page(status, title, body):
                f'header span{{color:#94A3B8}}h1{{font-size:1.8rem}}</style></head>'
                f'<body><header><a href="https://lslabs.tw/"><img src="https://lslabs.tw/brand/logos/ls-labs/ls-labs-logo-white.svg" alt="LS-Labs" width="150" height="40"></a><span>SEO Pulse</span></header>'
                f'<main><h1>{html.escape(title)}</h1><p>{html.escape(body)}</p>'
-               f'<p>問題請寄 {contact}。{link}</p></main></body></html>')
+               f'<p>問題請寄 {contact}。{link}</p>'
+               '<p><a href="/demo" referrerpolicy="no-referrer">免登入試看網站健檢</a></p></main></body></html>')
     return HTMLResponse(content, status_code=status, headers={"Cache-Control": "no-store"})
 
 

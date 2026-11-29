@@ -1,16 +1,16 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "seo-pulse",
-  "version": "0.3.2",
-  "description": "唯讀讀取你的 Google Search Console 與 GA4，在對話裡產出繁體中文搜尋流量週報。",
+  "version": "0.4.0",
+  "description": "用已授權的網站數據回答搜尋點擊、流量管道與重要動作的變化，提供判斷依據與下一步。",
   "author": {"name": "LS-Labs"},
   "license": "MIT",
   "extensions": {
     "com.openai": {
       "interface": {
         "displayName": "SEO Pulse",
-        "shortDescription": "GSC 與 GA4 繁中搜尋流量週報",
-        "longDescription": "SEO Pulse 以唯讀權限讀取你自己的 Google Search Console 與 GA4，伺服器端算好本週、上週與前四週平均，套用固定的異常規則，產出繁體中文搜尋流量週報。表格數字由程式產生，AI 只撰寫摘要與建議兩段。所有工具都是唯讀，不會修改網站或 Google 設定。LS-Labs 不保存你的 Google 授權或報表資料。",
+        "shortDescription": "問自己的網站，哪些流量變了、下一步查哪裡",
+        "longDescription": "問 SEO Pulse 哪個管道的流量變了、Google 搜尋帶來多少點擊，或訪客完成的重要動作有沒有變化。它依問題使用你授權的 Google Search Console 或 GA4 資料，比較兩段期間，列出數字、限制及下一步。也可以要求繁中搜尋流量週報。所有工具都是唯讀。",
         "developerName": "LS-Labs",
         "category": "Productivity",
         "capabilities": ["Read"],
@@ -18,8 +18,9 @@
         "privacyPolicyURL": "https://lslabs.tw/seo-pulse/privacy/",
         "termsOfServiceURL": "https://lslabs.tw/seo-pulse/terms/",
         "defaultPrompt": [
-          "用 SEO Pulse 產生我網站上週的搜尋流量週報",
-          "用 SEO Pulse 比較這週和上週的 GSC 點擊與曝光"
+          "最近是哪個管道帶來的流量變了？",
+          "Google 搜尋帶來的點擊變少了嗎？",
+          "訪客在網站上完成的重要動作變少了嗎？"
         ],
         "composerIcon": "./assets/icon.png",
         "logo": "./assets/icon.png"

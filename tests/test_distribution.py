@@ -43,4 +43,16 @@ def test_zip_contains_manifest_skill_and_icon(tmp_path):
     icon.write_bytes(b"\x89PNG\r\n\x1a\n")
     target = builder.build(icon, tmp_path / "dist")
     with zipfile.ZipFile(target) as archive:
-        assert sorted(archive.namelist()) == ["assets/icon.png", "mcp.json", "plugin.json", "skills/seo-pulse/SKILL.md"]
+        assert sorted(archive.namelist()) == [
+            "assets/icon.png", "mcp.json", "plugin.json", "skills/seo-pulse/SKILL.md",
+            "skills/seo-pulse/references/ctr_benchmarks.json", "skills/seo-pulse/references/rules.md",
+        ]
+        skill = archive.read("skills/seo-pulse/SKILL.md").decode()
+        assert "references/rules.md" in skill and "references/ctr_benchmarks.json" in skill
+        from seo_pulse_mcp.server import INSTRUCTIONS
+
+        for onboarding in (skill, INSTRUCTIONS):
+            first_steps = onboarding.split("periods", 1)[0]
+            for required in ("list_sites", "list_ga4_properties", "site_url", "property_id"):
+                assert required in first_steps
+            assert "不帶參數" not in first_steps

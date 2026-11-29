@@ -20,14 +20,14 @@ def read_project_version():
 def build(out_dir):
     manifest = json.loads((ROOT / ".claude-plugin/plugin.json").read_text(encoding="utf-8"))
     manifest["version"] = read_project_version()
-    manifest["description"] = "雲端版：連接自己的 Google Search Console／GA4，產出唯讀繁體中文搜尋流量週報。"
+    manifest["description"] = "在 AI 對話裡用自己的 Google Search Console／GA4 查網站流量、搜尋點擊與重要動作，也能產生繁中週報。"
     manifest["homepage"] = "https://lslabs.tw/seo-pulse/"
     skill = (ROOT / "skills/seo-pulse/SKILL.md").read_text(encoding="utf-8")
     start = skill.index("## 開始前：唯讀驗證")
     end = skill.index("需要指定特定網站", start)
     skill = skill[:start] + """## 開始前：雲端唯讀驗證
 本套件連接 SEO Pulse 雲端服務。使用者先完成 Google 授權，並同時同意 Search Console 與 Google Analytics 唯讀權限。若登入頁顯示帳號未開放或缺少權限，照實轉述並請使用者寫信到 me@lslabs.tw；不要求貼上 token 或密碼，也不要改走本機伺服器。
-先呼叫 `list_sites` 與 `list_ga4_properties`，列出可用資源。由使用者確認 `site_url`、`property_id` 與正式網域，不能依清單順序猜測配對。尚未選定時不要呼叫週報。選定後，每次 `weekly_report` 都帶入該 `site_url`、`property_id`，並依需要帶 `production_hosts`；確認回傳的 `periods` 本週、上週與 baseline 日期範圍。
+單題健檢依上一節選擇資料來源。要產生完整週報時，先呼叫 `list_sites` 與 `list_ga4_properties`，用確認過的 `site_url`、`property_id` 與正式網域呼叫 `weekly_report`，並核對 `periods`。
 
 """ + skill[end:]
     skill = skill.replace("seo_pulse_mcp/config/ctr_benchmarks.json", "references/ctr_benchmarks.json")

@@ -1,12 +1,20 @@
 ---
 name: seo-pulse
-description: 查詢網站的 Google Search Console 與 GA4 搜尋流量、比較週對週變化、偵測異常，並產出繁體中文搜尋流量週報時使用。
+description: 站主或行銷人想知道網站流量從哪裡變了、Google 搜尋的點擊或曝光是否下降、訪客完成的重要動作有沒有變化時，使用已授權的 GSC 或 GA4 做唯讀健檢。也能依要求產生繁中週報。
 ---
 
 使用繁體中文。所有工具都是唯讀，不會修改網站。`fixture` 為 true 的資料是假資料，回答與週報都要明說。
 
+## 從站主的問題開始
+
+「我的人怎麼變少了？」先看 `website_checkup(question="traffic")`，用工作階段描述造訪次數。問「Google 是不是比較少帶人來？」選 `search`。問「還有人送出表單或購買嗎？」選 `actions`，指出 GA4 能看到的是已設定的重要事件次數。指定日曆月份或任意期間時用底層查詢工具依原日期查詢，別用 28 天代替整個月。
+
+搜尋健檢只需從 `list_sites` 選擇可讀的 `site_url`。流量與重要動作健檢從 `list_ga4_properties` 選擇 `property_id`，並確認實際的網站網域。向使用者顯示網站、資源名稱，讓工具處理 ID。同一帳號有多個客戶時不按順序猜配對。只有網址、沒有授權或沒有設定量測時，說明缺哪一項及如何取得，不回報私有流量。想看範例才提供示範。
+
+回覆先回答他問的那一句，接著給兩期日期、來源與支撐判斷的數字，最後給一個能去查的動作。`limited` 只列觀測值，`insufficient_data` 說明哪一期無資料。需要定位到頁面、查詢字或特定管道才繼續呼叫低階工具。客戶數、營收、原因和修改成效均需各自的證據。只有明確要求週報才採用下方完整報表流程。
+
 ## 開始前：唯讀驗證
-先呼叫 `list_sites`，回報看得到哪些網站；再呼叫 `weekly_report`（不帶參數），回報 `periods` 的本週、上週與 baseline 日期範圍。確認資料來源與期間正確後，再開始其他查詢。
+雲端週報先呼叫 `list_sites` 與 `list_ga4_properties`。沿用使用者已指定且可讀的網站與資源，缺少選擇時才請對方確認，不依清單順序配對。若任一清單為空，指出哪個來源缺少存取權，以及該 Google 帳號需要哪個網站或資源的讀取權限。選定後，帶 `site_url`、`property_id` 呼叫週報，核對 `periods` 的本週、上週與比較基準。本機則可使用已設定的預設資源。
 
 需要指定特定網站或 GA4 資源時：
 
@@ -14,7 +22,6 @@ description: 查詢網站的 Google Search Console 與 GA4 搜尋流量、比較
 - `ga4_report`、`ga4_compare_weeks`、`weekly_report` 可傳 `property_id`（純數字的 GA4 資源 ID），不知道 ID 時先呼叫 `list_ga4_properties`。
 - 這三個 GA4 工具也都能傳 `production_hosts` 覆寫正式網域清單。
 - 本機版沒傳時使用伺服器環境變數的預設值。
-- 雲端版（例如 Claude 網頁版或 ChatGPT）沒有預設網站：先 `list_sites` 與 `list_ga4_properties`，請使用者確認要看哪個網站與資源，再帶 `site_url` 與 `property_id` 呼叫 `weekly_report`。
 - 格式錯誤會回傳清楚的錯誤訊息。
 
 資料品質出現「同網域其他子網域…未計入」時，照實轉述，並問使用者這些子網域是否也是正式站；是的話用 `production_hosts` 重新產生週報。

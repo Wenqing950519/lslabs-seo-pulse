@@ -20,7 +20,7 @@ def footer(edition="local"):
 FOOTER = footer()
 
 _DISTRIBUTION_NAME = "seo-pulse-mcp"
-_FALLBACK_VERSION = "0.3.2"
+_FALLBACK_VERSION = "0.4.0"
 
 
 def _read_pyproject_version():

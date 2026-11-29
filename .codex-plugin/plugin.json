@@ -1,7 +1,7 @@
 {
   "name": "seo-pulse",
-  "version": "0.3.2",
-  "description": "唯讀的 Google Search Console／GA4 MCP 伺服器，搭配繁體中文搜尋流量週報 Skill。",
+  "version": "0.4.0",
+  "description": "用自己的 GSC 與 GA4 回答網站搜尋、流量來源或重要動作的變化，也能產生繁中週報。",
   "author": {"name": "LS-Labs"},
   "repository": "https://github.com/Wenqing950519/lslabs-seo-pulse",
   "license": "MIT",
@@ -10,7 +10,7 @@
   "mcpServers": "./.codex-mcp.json",
   "interface": {
     "displayName": "SEO Pulse",
-    "shortDescription": "唯讀 GSC／GA4 數據與繁中搜尋流量週報",
+    "shortDescription": "用 GSC 與 GA4 解答網站流量問題",
     "developerName": "LS-Labs",
     "category": "Productivity"
   }

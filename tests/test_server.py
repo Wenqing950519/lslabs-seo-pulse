@@ -31,4 +31,4 @@ async def test_initialize_reports_package_version_as_server_info():
     async with create_connected_server_and_client_session(server.mcp) as client:
         result = await client.initialize()
     assert result.serverInfo.name == "seo-pulse"
-    assert result.serverInfo.version == metadata.version("seo-pulse-mcp") == "0.3.2"
+    assert result.serverInfo.version == metadata.version("seo-pulse-mcp") == "0.4.0"

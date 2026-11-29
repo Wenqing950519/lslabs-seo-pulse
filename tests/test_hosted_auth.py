@@ -76,6 +76,30 @@ def pkce():
     return verifier, challenge
 
 
+def test_public_demo_uses_only_the_packaged_sample(client_for, monkeypatch):
+    monkeypatch.setenv("SEO_PULSE_CONNECTOR", "google")
+    monkeypatch.setenv("SEO_PULSE_CANONICAL_ORIGIN", "https://private.example")
+    monkeypatch.setattr(server, "get_connectors", lambda *a, **kw: pytest.fail("demo requested live data"))
+    client = client_for()
+    page = client.get("/demo")
+    assert page.status_code == 200
+    assert "網站健檢" in page.text and "示範資料" in page.text
+    assert "2026-10-05" in page.text and "2026-10-11" in page.text
+    assert "private.example" not in page.text and "由 AI 依下方" not in page.text
+    assert "/demo/report.json" in page.text
+    assert "?via=cloud-demo#use" in page.text and "utm_source=" not in page.text
+    download = client.get("/demo/report.json")
+    assert download.status_code == 200
+    report = download.json()
+    assert report["fixture"] is True and report["site"] == "https://example.com"
+    assert report["metrics"]["sessions"]["current"] == 140
+    for topic in ("search", "actions"):
+        assert client.get("/demo", params={"question": topic}).status_code == 200
+        assert client.get("/demo/report.json", params={"question": topic}).json()["question"] == topic
+    assert "attachment" in download.headers["content-disposition"]
+    assert client.post("/mcp").status_code == 401
+
+
 def register(client, redirect=CHATGPT_REDIRECT):
     return client.post("/register", json={"redirect_uris": [redirect], "token_endpoint_auth_method": "none",
                                           "grant_types": ["authorization_code", "refresh_token"],

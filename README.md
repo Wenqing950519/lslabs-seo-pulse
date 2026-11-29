@@ -1,10 +1,10 @@
 # LS-Labs SEO Pulse
 
-不改任何東西：先呼叫 `list_sites`，回報你看得到哪些網站；再呼叫 `weekly_report`（不帶參數），回報回傳的 `periods` 裡本週、上週與 baseline 各涵蓋哪些日期。若 `fixture` 為 true，請註明是假資料。
+**在 AI 對話裡問自己的網站：Google 搜尋帶來的點擊變少了嗎？哪個管道的流量變了？訪客還有完成重要動作嗎？** SEO Pulse 依問題讀取已授權的資料，給你比較期間、數字和一個下一步。
 
-**用你自己的 Google Search Console 和 GA4 資料，讓 AI 每週幫你寫繁中搜尋流量週報。**
+雲端服務的 `/demo` 提供三種免登入健檢示範與本題 JSON，固定使用 example.com 的合成資料。在已連線的 AI 對話中可以問「幫我看最近哪個管道的流量變了」，或要求完整的繁中週報。`website_checkup` 支援 7／28 天等長比較；搜尋使用 GSC，流量與重要動作使用 GA4。
 
-SEO Pulse 是一個 MCP 伺服器，加上一份繁中週報 Skill。有兩種用法：在你電腦上執行的本機版（Claude Code、Codex、Cursor、Claude Desktop），以及給 ChatGPT 等網頁版 AI App 使用的雲端版（邀請制試點，見[雲端模式](docs/hosting.md)）。接上之後，AI 會讀取你網站最近兩週的 GSC 與 GA4 數據，比較週對週變化，用固定規則找出異常，再寫成一份有摘要、異常和建議優先序的週報。
+SEO Pulse 提供唯讀 MCP 工具與繁中判讀指引。本機版可在 Claude Code、Codex、Cursor 或 Claude Desktop 使用。雲端版供 ChatGPT 等網頁版 AI 使用，目前採邀請制。單題健檢會指出比較期間與資料限制；完整週報另有四週基準、異常規則與熱門頁面。[雲端模式](docs/hosting.md)
 
 - **你的資料留在你手上**：
   - 本機版使用你自己建立的 Google OAuth 憑證，只申請 `webmasters.readonly` 和 `analytics.readonly` 兩個唯讀權限，token 存在你的電腦，不經過我們的伺服器。
@@ -123,6 +123,15 @@ export SEO_PULSE_HTTP_PORT=8000
 ```
 
 伺服器會在 `http://127.0.0.1:8000/mcp` 提供 streamable HTTP 端點（`stateless_http=True`，每個請求各自處理，不保留跨請求的 session 狀態，方便之後水平擴充）。預設只會綁定本機（`127.0.0.1`／`localhost`／`::1`），並保留 SDK 內建的 DNS rebinding 保護。
+
+在 Windows PowerShell 可用以下指令啟動合成資料模式：
+
+```powershell
+$env:SEO_PULSE_CONNECTOR = 'fixture'
+.\.venv\Scripts\python.exe -m seo_pulse_mcp.server serve --transport http --host 127.0.0.1 --port 8000
+```
+
+開啟[網站健檢示範](http://127.0.0.1:8000/demo)檢視搜尋、流量與重要動作，或[下載示範數據 JSON](http://127.0.0.1:8000/demo/report.json)。兩個網址都接受 `?question=search`、`traffic`、`actions`，只讀取套件內的 `example.com` 樣本。MCP 的 `website_checkup` 可另指定 7 天或 28 天比較。
 
 若要綁定非本機位址（例如 `0.0.0.0`，讓同一網段的其他機器也能連上）：
 

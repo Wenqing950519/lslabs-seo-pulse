@@ -4,6 +4,8 @@
 
 上線後的狀態檢查、用量、費用與警示門檻見 [monitoring.md](monitoring.md)。
 
+0.4.0 候選提供匿名 `GET /demo` 與 `GET /demo/report.json`，以 `question=traffic|search|actions` 選擇合成案例。兩者只讀固定樣本，不接受私人網站或帳號查詢。使用真實資料的 `website_checkup` 由原有的 `/mcp`、使用者 OAuth 與共用額度保護。發布順序為雲端服務、核對三題與原有工具、主站示範連結、客戶端套件。部署此功能與開放公開註冊可分開決定。
+
 雲端模式讓 ChatGPT 等網頁版 AI App 以插件方式使用 SEO Pulse。工具、週報與規則和本機版完全相同，差在三件事：
 
 - 每個使用者用自己的 Google 帳號登入；
