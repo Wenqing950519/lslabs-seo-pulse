@@ -4,7 +4,7 @@
 
 上線後的狀態檢查、用量、費用與警示門檻見 [monitoring.md](monitoring.md)。
 
-0.4.0 候選提供匿名 `GET /demo` 與 `GET /demo/report.json`，以 `question=traffic|search|actions` 選擇合成案例。兩者只讀固定樣本，不接受私人網站或帳號查詢。使用真實資料的 `website_checkup` 由原有的 `/mcp`、使用者 OAuth 與共用額度保護。發布順序為雲端服務、核對三題與原有工具、主站示範連結、客戶端套件。部署此功能與開放公開註冊可分開決定。
+0.4.0 已提供免登入的[網站健檢示範](https://pulse.lslabs.tw/demo)與[示範數據 JSON](https://pulse.lslabs.tw/demo/report.json)。兩個網址都可透過 `question=traffic|search|actions` 選擇題目，資料來自套件內固定的 `example.com` 樣本。受邀使用者以 Google 帳號授權後，才能透過 `/mcp` 查詢自己的資料。工具呼叫沿用共用額度。
 
 雲端模式讓 ChatGPT 等網頁版 AI App 以插件方式使用 SEO Pulse。工具、週報與規則和本機版完全相同，差在三件事：
 
