@@ -1,15 +1,11 @@
-from pathlib import Path
 import pytest
 from seo_pulse_mcp.connectors import get_connectors
-from seo_pulse_mcp.connectors.fixture import FixtureGSCConnector, FixtureGA4Connector
+from seo_pulse_mcp.connectors.fixture import DEFAULT_PATH, FixtureGSCConnector, FixtureGA4Connector
 from seo_pulse_mcp.hosts import clean_hosts
 from seo_pulse_mcp.anomalies import detect_anomalies
 
-PATH=Path(__file__).parent/'fixtures/sample.json'
-
-
 def test_fixture_dates_dimensions_filters():
-    gsc=FixtureGSCConnector(PATH)
+    gsc=FixtureGSCConnector(DEFAULT_PATH)
     assert gsc.list_sites()[0]['fake']
     result=gsc.query('2026-09-28','2026-10-04',['query'],{'page':'https://example.com/'})
     assert result[0]['clicks']==70
@@ -32,7 +28,7 @@ def test_connector_swap(monkeypatch):
 
 
 def test_filter_quality_and_override(monkeypatch):
-    rows=FixtureGA4Connector(PATH).report('2026-09-28','2026-10-04')
+    rows=FixtureGA4Connector().report('2026-09-28','2026-10-04')
     kept,quality=clean_hosts(rows)
     assert {r['hostName'] for r in kept}=={'example.com'}
     assert quality['excluded_sessions']==770
