@@ -36,7 +36,7 @@ def _read_pyproject_version():
     except ModuleNotFoundError:
         pass
     project = re.search(r"(?ms)^\[project\]\s*$(.*?)(?=^\[|\Z)", text)
-    match = re.search(r'^\s*version\s*=\s*["\']([^"\']+)["\']', project.group(1)) if project else None
+    match = re.search(r'^\s*version\s*=\s*["\']([^"\']+)["\']', project.group(1), re.MULTILINE) if project else None
     return match.group(1) if match else None
 
 

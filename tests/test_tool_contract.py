@@ -24,6 +24,18 @@ REMINDER = (
 )
 
 
+def test_python310_version_readers_find_version_after_project_name(monkeypatch):
+    import sys
+    from seo_pulse_mcp import branding
+
+    gen = _load_script()
+    monkeypatch.setattr(gen, "tomllib", None)
+    monkeypatch.setitem(sys.modules, "tomllib", None)
+    expected = json.loads((ROOT / "tool-contract.json").read_text(encoding="utf-8"))["version"]
+    assert gen.read_project_version() == expected
+    assert branding._read_pyproject_version() == expected
+
+
 def _load_script():
     spec = importlib.util.spec_from_file_location(
         "generate_tool_contract", ROOT / "scripts" / "generate_tool_contract.py"

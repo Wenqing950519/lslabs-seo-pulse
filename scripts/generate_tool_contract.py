@@ -37,7 +37,7 @@ def read_project_version():
             return tomllib.load(f)["project"]["version"]
     text = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
     project = re.search(r"(?ms)^\[project\]\s*$(.*?)(?=^\[|\Z)", text)
-    version = re.search(r'^\s*version\s*=\s*["\']([^"\']+)["\']', project.group(1)) if project else None
+    version = re.search(r'^\s*version\s*=\s*["\']([^"\']+)["\']', project.group(1), re.MULTILINE) if project else None
     if version is None:
         raise ValueError("Could not find version in [project] table of pyproject.toml")
     return version.group(1)
