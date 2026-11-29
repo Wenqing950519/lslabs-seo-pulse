@@ -277,3 +277,11 @@ Google 審核 `analytics.readonly` 期間先備妥公開模式，通過後仍須
 # 2026-11-18　0.4.0 網站健檢（本機候選）
 
 `website_checkup` 依站主的問題查詢搜尋點擊、流量管道或關鍵事件。各題只讀其所需來源，比較前後 7 或 28 天，遇到缺測或資料品質限制時保留未知。原有完整週報仍可使用。雲端 `/demo` 和每題的 JSON 使用同一個計算函式與固定合成資料。OpenAI 套件包含健檢指引、週報規則與參考表。本次完成本機驗證，正式服務與目錄發行另行處理。
+
+# 2026-11-29　0.4.0 網站健檢上線
+
+正式服務已啟用網站健檢，公開示範使用固定樣本，真實帳戶維持邀請制。候選與正式網域各通過 13 項檢查，涵蓋三題的頁面與 JSON、健康端點、OAuth 探索文件、根路徑導向與未授權 MCP 請求。邀請、額度及執行設定與上一版一致。此次驗收未登入真實 Google 帳戶查詢。
+
+Cloud Run 修訂 `seo-pulse-checkup-040-4ac2d619` 接手全部流量。Cloud Build `a716edbe-2a8e-4be6-bdaa-8e0fba1e5e08` 產生映像 `sha256:26d456ee6e5f061b30cc8e0c4c651b019625b2cd8e8001337c7787a3c0e6c4d7`。上一個正式修訂為 `seo-pulse-brand-20261023`。
+
+發行提交 `c344b390` 已通過 Python 3.10 與 3.13 的 CI，每版各通過 327 項測試，專用 Firestore 整合測試依設定略過。Claude 與 OpenAI 安裝檔已從公開發行頁下載並核對 SHA-256。[CI 結果](https://github.com/Wenqing950519/lslabs-seo-pulse/actions/runs/46251426467) · [0.4.0 安裝檔](https://github.com/Wenqing950519/lslabs-seo-pulse/releases/tag/v0.4.0)
