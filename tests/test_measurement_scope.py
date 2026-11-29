@@ -42,6 +42,31 @@ def ga(day, sessions):
                 sessionDefaultChannelGroup='Organic Search', sessionSource='google')
 
 
+def test_report_totals_and_findings_share_filtered_channel_and_event_counts():
+    def rows(day, google, other_search, ai):
+        return [
+            ga(day, google),
+            {**ga(day, other_search), 'sessionSource': 'bing', 'keyEvents': other_search},
+            {**ga(day, ai), 'sessionSource': 'custom-ai', 'sessionDefaultChannelGroup': 'Referral'},
+            {**ga(day, 100), 'sessionDefaultChannelGroup': 'Paid Search'},
+            {**ga(day, 500), 'hostName': 'localhost'},
+        ]
+
+    report = build_weekly_report(
+        ScopedGSC([], []),
+        QualityGA4(rows('2026-10-12', 10, 5, 20), rows('2026-10-05', 40, 15, 5)),
+        load_settings({'SEO_PULSE_PRODUCTION_HOSTS': 'example.com'}),
+        end_date='2026-10-18', rules={'ai_sources': ['custom-ai']},
+    )
+    totals = report['totals']['ga4']
+    assert totals['current'] == dict(sessions=135, organic_sessions=15,
+                                     google_organic_sessions=10, ai_sessions=20, key_events=8)
+    findings = {finding['rule']: finding for finding in report['findings']}
+    for rule, metric in [('A10', 'organic_sessions'), ('A11', 'key_events'), ('A12', 'ai_sessions')]:
+        assert findings[rule]['current'] == totals['current'][metric]
+        assert findings[rule]['previous'] == totals['previous'][metric]
+
+
 def build(gsc, ga4=None):
     settings = load_settings({'SEO_PULSE_PRODUCTION_HOSTS': 'example.com',
                               'SEO_PULSE_GSC_SITE_URL': 'sc-domain:example.com'})

@@ -8,6 +8,7 @@ import math
 from datetime import date, timedelta
 from pathlib import Path
 from urllib.parse import urlsplit
+from .ga4_metrics import ai_sessions, key_events, organic_sessions
 from .hosts import clean_hosts
 from .rules import RULES
 from .settings import load_settings
@@ -147,18 +148,14 @@ def detect_anomalies(current, previous, rules=None, settings=None):
         emit('A9', page, n['impressions'], None, n['impressions'], n,
              evidence_note='本期回傳明細中觀察到非正式網址，未建立跨期比較。')
 
-    def total(data, metric, predicate=lambda r: True):
-        return sum(r.get(metric, 0) for r in data if predicate(r))
-    organic = lambda r: r.get('sessionDefaultChannelGroup') == 'Organic Search'
-    google = lambda r: organic(r) and r.get('sessionSource') == 'google'
-    ai = lambda r: r.get('sessionSource') in cfg['ai_sources']
-    for rule, metric, predicate in [('A10','sessions',organic), ('A11','keyEvents',lambda r: True), ('A12','sessions',ai)]:
+    for rule, count in [('A10', organic_sessions), ('A11', key_events),
+                        ('A12', lambda rows: ai_sessions(rows, cfg['ai_sources']))]:
         if not ga_evaluable or not ga or not old_ga:
             continue
-        n, o = total(ga, metric, predicate), total(old_ga, metric, predicate)
+        n, o = count(ga), count(old_ga)
         trigger = drop(n, o, thresholds[rule]) if rule != 'A12' else (o == 0 and n > 0 or o > 0 and abs(n-o) + 1e-12 >= o * thresholds[rule])
         if trigger: emit(rule, 'site', n, o, max(n,o) if rule == 'A12' else o, site, old_site)
-    clicks, sessions = site.get('clicks', 0), total(ga, 'sessions', google)
+    clicks, sessions = site.get('clicks', 0), organic_sessions(ga, source='google')
     if (ga_evaluable and ga and site and old_site and current.get('cross_source_comparable') is True
             and clicks >= mins['A13'] and sessions >= mins['A13'] and abs(clicks-sessions) > clicks * thresholds['A13']):
         emit('A13', 'Google organic vs GSC', sessions, clicks, min(clicks,sessions), site, old_site,

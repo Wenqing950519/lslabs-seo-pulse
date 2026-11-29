@@ -6,6 +6,7 @@ from dataclasses import replace
 from datetime import date, timedelta
 
 from .anomalies import aggregate, detect_anomalies
+from .ga4_metrics import ai_sessions, key_events, organic_sessions
 from .hosts import clean_hosts
 from .rules import RULES
 
@@ -34,14 +35,11 @@ def _gsc_totals(rows):
 def _ga4_totals(rows, ai_sources):
     if not rows:
         return dict.fromkeys(("sessions", "organic_sessions", "google_organic_sessions", "ai_sessions", "key_events"))
-    def total(metric, keep=lambda r: True):
-        return sum(r.get(metric, 0) for r in rows if keep(r))
-    organic = lambda r: r.get("sessionDefaultChannelGroup") == "Organic Search"
-    return {"sessions": total("sessions"),
-            "organic_sessions": total("sessions", organic),
-            "google_organic_sessions": total("sessions", lambda r: organic(r) and r.get("sessionSource") == "google"),
-            "ai_sessions": total("sessions", lambda r: r.get("sessionSource") in ai_sources),
-            "key_events": total("keyEvents")}
+    return {"sessions": sum(row.get("sessions", 0) for row in rows),
+            "organic_sessions": organic_sessions(rows),
+            "google_organic_sessions": organic_sessions(rows, source="google"),
+            "ai_sessions": ai_sessions(rows, ai_sources),
+            "key_events": key_events(rows)}
 
 
 def _movers(rows, old_rows, dimension, origin):
