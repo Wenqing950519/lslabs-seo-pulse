@@ -117,7 +117,7 @@ curl -s -H "Authorization: Bearer $(gcloud auth print-access-token)" "https://mo
 
 ## 6. 網站流量（導流成效）
 
-GA4 資源 `541769792`（lslabs.tw 主站；正式網域白名單只有 `lslabs.tw`）：
+選用自己有權讀取的主站 GA4 資源，正式網域白名單依該網站設定：
 
 | 來源 | 怎麼辨識 |
 |---|---|
@@ -206,7 +206,7 @@ gcloud logging read 'resource.labels.service_name="seo-pulse" AND jsonPayload.ev
 | `ga4-mcp-506714` | `roles/monitoring.viewer`、`roles/logging.viewer`、`roles/run.viewer` |
 | `lslabs-seo-pulse` | `roles/monitoring.viewer` |
 | 帳單帳戶 | `roles/billing.viewer`（只在要讀費用報表時） |
-| GA4 資源 541769792 | 檢視者 |
+| 自有主站的 GA4 資源 | 檢視者 |
 | Search Console `sc-domain:lslabs.tw` | 受限使用者 |
 
 **不要給**：`roles/secretmanager.secretAccessor`、`roles/run.admin`、`roles/run.developer`、`roles/editor`、`roles/owner`，也不要讓它讀 `~/.config/seo-pulse/`。拿到 `seo-pulse-token-keys` 等於能偽造任何使用者的連線憑證。

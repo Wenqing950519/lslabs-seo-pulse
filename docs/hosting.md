@@ -1,6 +1,10 @@
 # 雲端模式：部署、設定與成本上限
 
+新部署主機先看 [設定與搬遷契約](migration.md)，使用 [hosting.example.env](../hosting.example.env) 與 `scripts/check_deployment.py` 做離線缺項檢查。設定檔不會自動被服務載入；正式 runtime 仍由主機注入環境變數與 secrets。
+
 上線後的狀態檢查、用量、費用與警示門檻見 [monitoring.md](monitoring.md)。
+
+0.4.0 候選提供匿名 `GET /demo` 與 `GET /demo/report.json`，以 `question=traffic|search|actions` 選擇合成案例。兩者只讀固定樣本，不接受私人網站或帳號查詢。使用真實資料的 `website_checkup` 由原有的 `/mcp`、使用者 OAuth 與共用額度保護。發布順序為雲端服務、核對三題與原有工具、主站示範連結、客戶端套件。部署此功能與開放公開註冊可分開決定。
 
 雲端模式讓 ChatGPT 等網頁版 AI App 以插件方式使用 SEO Pulse。工具、週報與規則和本機版完全相同，差在三件事：
 
@@ -30,7 +34,7 @@ ChatGPT ──OAuth 2.1 + PKCE──▶ SEO Pulse（授權端 + MCP 伺服器）
   - 使用者到 Google 帳戶的第三方連線頁移除 SEO Pulse，Google 授權依撤銷傳播時間失效。SEO Pulse 的加密憑證不會因此立即作廢；既有記憶體結果快取最長 15 分鐘，短期 Google 存取憑證最長 1 小時，不能保證所有連線立即失效。緊急停權須同步從試點邀請名單移除帳號並套用設定。
   - 從邀請名單移除某個 email，下一個請求就會被拒。
   - 尚未建立更新憑證的撤銷清單，不能單獨作廢某一張已發出的更新憑證；Firestore 的授權碼防重放不等同於 refresh token 撤銷。
-- **轉址白名單**：DCR 只接受 `chatgpt.com`、`chat.openai.com`、`claude.ai`、`claude.com` 與本機 loopback。這可以防止第三方註冊自己的 redirect，騙使用者授權後拿走憑證。
+- **轉址白名單**：DCR 預設接受 `chatgpt.com`、`chat.openai.com`、`claude.ai`、`claude.com`、Google 固定回呼 `https://vertexaisearch.cloud.google.com/oauth-redirect` 與本機 loopback。Google 回呼不接受其他路徑、參數、片段或子網域；自訂白名單未明列 `vertexaisearch.cloud.google.com` 時也會拒絕。這可以防止第三方註冊自己的 redirect，騙使用者授權後拿走憑證。白名單控制新客戶端註冊，不會撤銷已簽發的 client_id 或 token。
 
 ## 環境變數
 
@@ -50,7 +54,7 @@ ChatGPT ──OAuth 2.1 + PKCE──▶ SEO Pulse（授權端 + MCP 伺服器）
 | `SEO_PULSE_CACHE_SECONDS` | | 相同呼叫的結果快取秒數，預設 900。命中快取不計次數，也不呼叫 Google |
 | `SEO_PULSE_MAX_CONCURRENCY` | | 每個程序同時執行的工具數，預設 8；不是跨實例總併發 |
 | `SEO_PULSE_VERIFICATION_FILES` | | 網域驗證檔，格式 `/路徑=內容`，例如 OpenAI 上架要求的純文字 challenge |
-| `SEO_PULSE_ALLOWED_REDIRECT_HOSTS`／`SEO_PULSE_ALLOWED_HOSTS`／`SEO_PULSE_ALLOWED_ORIGINS` | | 覆寫 DCR 轉址主機，或增加允許的 Host、Origin |
+| `SEO_PULSE_ALLOWED_REDIRECT_HOSTS`／`SEO_PULSE_ALLOWED_HOSTS`／`SEO_PULSE_ALLOWED_ORIGINS` | | 覆寫 DCR 轉址主機（包含 Google 固定回呼；需明列其主機才放行），或增加允許的 Host、Origin |
 
 雲端模式的每分鐘、每日、全站總次數與併發數必須是正整數；填 `0` 或負數會拒絕啟動，避免誤關成本限制。快取秒數可設 `0` 關閉快取，不接受負數。本機模式維持既有不限次數的設定，也不載入 Firestore client。
 
@@ -79,8 +83,9 @@ ChatGPT ──OAuth 2.1 + PKCE──▶ SEO Pulse（授權端 + MCP 伺服器）
    - 授權網域：`lslabs.tw`；
    - 範圍：`openid`、`email`、`webmasters.readonly`、`analytics.readonly`。
 3. **品牌驗證**：申請後同意畫面才會顯示名稱與圖示。`lslabs.tw` 已在 Search Console 驗證，首頁與隱私權政策都在同一個網域。
-   - 依 2026-10-21 驗證中心的結果，兩個唯讀範圍不需要送範圍審查。上架前請再核對一次。
-   - 範圍若被改列為 sensitive，未驗證期間 Google 會顯示「未驗證」警告，並把新使用者限制在 100 人。試點邀請名單應維持在這個數字以內。
+   - 2026-10-22 實查 Google Auth Platform：`webmasters.readonly` 列為非機密；`analytics.readonly` 列為機密（sensitive）且尚未通過驗證。先前「兩者不需範圍審查」的紀錄不適用現況。
+   - 2026-10-22 後續已完成品牌自動驗證並發布，顯示「品牌已完成驗證，並向使用者顯示」。當日 GA4 資料存取權仍未驗證，未核准的敏感範圍仍可能觸發警告。用途說明、影片腳本與公開切換步驟見 [Google 送審資料](google-oauth-review.md)。
+   - Google OAuth 目前為「外部／實際運作中」，與 SEO Pulse 自己的邀請制分開。2026-10-22 唯讀查核 Cloud Run revision `seo-pulse-measurement-031-20261022`：未設 OPEN_SIGNUP，已設 email allowlist，未設 domain allowlist。通過 Google 驗證不會自動解除這份邀請名單。
 4. **建立網頁應用程式 OAuth client**：已授權的重新導向 URI 填 `https://pulse.lslabs.tw/oauth/google/callback`。
 5. **發布狀態維持「正式版」**。測試版的 refresh token 7 天就會失效。
 

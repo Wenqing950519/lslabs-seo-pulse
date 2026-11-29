@@ -55,6 +55,24 @@ def test_bare_invocation_without_args_still_stdio():
     assert server.resolve_runtime_config(args, env={}) == ("stdio", "127.0.0.1", 8000, False)
 
 
+def test_local_http_serves_the_same_fixture_checkup_in_html_and_json(monkeypatch):
+    pytest.importorskip("mcp.server.fastmcp")
+    from starlette.testclient import TestClient
+
+    monkeypatch.setenv("SEO_PULSE_CONNECTOR", "fixture")
+    app = server.build_mcp().streamable_http_app()
+    with TestClient(app, base_url="http://127.0.0.1:8000") as client:
+        for question in ("search", "traffic", "actions"):
+            page = client.get("/demo", params={"question": question})
+            assert page.status_code == 200 and "示範資料" in page.text
+            assert "/demo/report.json?question=" + question in page.text
+            response = client.get("/demo/report.json", params={"question": question})
+            assert response.status_code == 200
+            assert response.headers["content-disposition"] == f'attachment; filename="seo-pulse-{question}-sample.json"'
+            assert response.json() == server.website_checkup(question)
+        assert client.get("/demo", params={"question": "unknown"}).status_code == 404
+
+
 # --- A6: safety gate for non-loopback binding ------------------------------------
 
 def test_serve_rejects_non_loopback_without_flag(monkeypatch, capsys):

@@ -11,9 +11,11 @@ from seo_pulse_mcp.settings import load_settings
 
 def connectors(host):
     gsc, ga4 = Mock(), Mock()
-    gsc.query.side_effect = lambda start, end, dimensions: [dict(
-        date=end, query="搜尋", page=f"https://{host}/article", clicks=100,
-        impressions=1000, position=1)]
+    def gsc_rows(start, end, dimensions):
+        row = dict(date=end, query="搜尋", page=f"https://{host}/article", clicks=100,
+                   impressions=1000, position=1)
+        return [{k: row[k] for k in [*dimensions, 'clicks', 'impressions', 'position']}]
+    gsc.query.side_effect = gsc_rows
 
     def rows(start, end):
         current = end == "2026-10-18"
@@ -24,6 +26,10 @@ def connectors(host):
                      sessionDefaultChannelGroup="Direct", sessionSource="(direct)")]
 
     ga4.report.side_effect = rows
+    ga4.report_with_metadata.side_effect = lambda start, end: {
+        'rows': rows(start, end), 'metadata': {'available': True, 'pages': [{
+            'time_zone': 'Asia/Taipei', 'subject_to_thresholding': False,
+            'data_loss_from_other_row': False, 'sampling_metadatas': []}]}}
     return gsc, ga4
 
 

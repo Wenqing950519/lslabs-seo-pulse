@@ -44,25 +44,28 @@ except ImportError:
 from .caller import Caller, current_caller
 from .connectors import get_connectors
 from .connectors.fixture import FixtureGSCConnector
-from .hosts import exclude_hosts, clean_hosts
+from .hosts import exclude_hosts
 from .anomalies import detect_anomalies as calculate_anomalies
 
 from .branding import DISPLAY_NAME, ICON_URL, PACKAGE_VERSION, WEBSITE_URL
+from .checkup import build_checkup
 from .render import render_markdown
-from .report import build_weekly_report
+from .report import build_weekly_report, read_ga4_report
 from .resources import validate_site_url, validate_property_id, resolve_production_hosts, resolve_report_settings
 from .runtime import ToolRuntime
 from .settings import load_settings
 
-INSTRUCTIONS = """使用繁體中文回覆。開始前先 list_sites 驗證看得到哪些網站，再呼叫不帶參數的 weekly_report 看 periods 的本週、上週與 baseline 日期範圍，確認資料來源與期間正確後才繼續查詢。
+INSTRUCTIONS = """使用繁體中文。站主問搜尋點擊、流量來源或詢問成效，優先用 website_checkup 回答該問題。查搜尋先 list_sites 驗證網站，帶 site_url；查流量或重要動作先 list_ga4_properties，帶 property_id 與正式網域。讓人按網站與資源名稱選，已指定的直接用；清單為空說明該來源所需的讀取權限。每次先讀 periods 與資料限制，再用白話說觀察、證據及一個下一步。僅當使用者要完整週報，才選兩個來源並使用 weekly_report。
 
 產生週報一律用 weekly_report(format="markdown")、只換兩段佔位、數字不改：版面只替換「本週摘要」與「下週建議」這兩段以「> 由 AI」開頭的引言文字，其餘標題、表格、資料品質與頁尾原樣保留，表格裡的數字一個都不能改寫或重算。
 
 指定網站與資源：GSC 工具（gsc_query、gsc_compare_weeks、weekly_report）可傳 site_url（例如 sc-domain:example.com 或 https://example.com/）；GA4 工具（ga4_report、ga4_compare_weeks、weekly_report）可傳 property_id（純數字的 GA4 資源 ID），可用 list_ga4_properties 查詢。本機版沒傳時退回伺服器環境變數；雲端版沒有預設網站，要先 list_sites 與 list_ga4_properties，再明確帶 site_url 與 property_id。
 
-periods、totals 中 fixture 為 true 時代表接的是假資料，回答與週報都要明說是示範資料，不是真實流量。
+回應的 fixture 為 true 時，回答須明說使用示範資料。網站健檢依 status、scope、metrics 與 limits 判讀；limited 只列觀測值，insufficient_data 說明缺口。重要事件總數不能代替訂單、客戶或詢問量。
 
-建議只能引用這份週報表格裡的數字與 docs/rules.md 的規則定義；不要引用任何外部研究、產業報告或其他統計來源。向使用者提到這份週報時，說明它由 LS-Labs SEO Pulse 產生。"""
+數據口徑以 data_scope 與 data_quality 為準。GSC 全站數字來自獨立控制查詢，不可用 query/page 明細加總取代；未回傳的日期、頁面或查詢不代表零。null、「—」與「無法計算」均不可補成 0 或 -100%。GA4 品質未知、受限制或跨期時區不同時，只能描述觀測值，不可推算週對週變化。not_evaluated 不代表已檢查無異常；週報的 A13 尚未核對跨來源口徑。GSC 日期採美國太平洋時區、GA4 採資源時區，timezone 只用來選預設日期。
+
+撰寫完整週報時，建議只能引用週報表格裡的數字與 docs/rules.md 的規則定義；不要引用任何外部研究、產業報告或其他統計來源。向使用者提到這份週報時，說明它由 LS-Labs SEO Pulse 產生。"""
 
 # Every registered tool call goes through this; hosted mode configures its limits.
 RUNTIME = ToolRuntime()
@@ -138,7 +141,10 @@ def list_ga4_properties() -> list[dict]:
 @_tool("查詢 GSC 數據")
 def gsc_query(start_date: str, end_date: str, dimensions: list[str],
               filters: dict | None = None, site_url: str | None = None) -> list[dict]:
-    """Inclusive ISO dates; exact-match dimension filters.
+    """Inclusive ISO dates in GSC's America/Los_Angeles timezone; exact-match filters.
+
+    query/page rows may omit traffic and must not be summed as site totals.
+    Use unfiltered dimensions=["date"] for property totals; missing rows are not confirmed zeros.
 
     site_url: 選填，例如 sc-domain:example.com 或 https://example.com/；
     省略時使用伺服器環境變數 SEO_PULSE_GSC_SITE_URL。
@@ -161,18 +167,24 @@ def _ga4_request(property_id, production_hosts, site_url):
 
 @_tool("查詢 GA4 報表")
 def ga4_report(start_date: str, end_date: str, property_id: str | None = None,
-               production_hosts: list[str] | str | None = None, site_url: str | None = None) -> list[dict]:
+               production_hosts: list[str] | str | None = None, site_url: str | None = None,
+               include_metadata: bool = False) -> list[dict] | dict:
     """Return GA4 rows after excluding local and configured test hosts.
 
     property_id: 選填，純數字的 GA4 資源 ID；省略時使用伺服器環境變數 SEO_PULSE_GA4_PROPERTY_ID。
     production_hosts: 選填，正式網域清單（list 或逗號分隔字串）；省略時從 site_url 推導，
     再退回伺服器環境變數 SEO_PULSE_PRODUCTION_HOSTS。
     site_url: 選填，對應的 GSC 屬性，用來推導正式網域與同網域子網域。
+    include_metadata: 分析時請設 true，回傳 rows 與 data_quality（取樣、門檻、時區等）；
+    預設 false 保留舊版 list，該格式不包含品質資訊，不可據此認定資料完整。
     """
     property_id, settings = _ga4_request(property_id, production_hosts, site_url)
     hosts = settings.production_hosts
     _, ga4 = get_connectors(settings, property_id=property_id, production_hosts=hosts)
-    return exclude_hosts(ga4.report(start_date, end_date), hosts, settings)
+    if not include_metadata:
+        return exclude_hosts(ga4.report(start_date, end_date), hosts, settings)
+    rows, quality = read_ga4_report(ga4, start_date, end_date, settings, hosts)
+    return {"rows": rows, "data_quality": quality}
 
 
 def week_ranges(end_date):
@@ -187,6 +199,7 @@ def gsc_compare_weeks(end_date: str, dimensions: list[str] | None = None,
     """Compare seven days ending on end_date with preceding seven days.
 
     site_url: 選填，用法與 gsc_query 相同。
+    預設為不完整的 query/page 診斷明細，不是全站總數；查全站請傳 dimensions=["date"] 且不加 filters。
     """
     site_url = validate_site_url(site_url)
     start, end, prior_start, prior_end = week_ranges(end_date)
@@ -201,24 +214,56 @@ def ga4_compare_weeks(end_date: str, property_id: str | None = None,
     """Compare filtered GA4 rows for adjacent inclusive seven-day windows.
 
     property_id、production_hosts、site_url：選填，用法與 ga4_report 相同。
+    data_quality 保留每期 Google 品質 metadata；日期依各期 GA4 資源時區。
     """
     property_id, settings = _ga4_request(property_id, production_hosts, site_url)
     hosts = settings.production_hosts
     start, end, prior_start, prior_end = week_ranges(end_date)
     _, connector = get_connectors(settings, property_id=property_id, production_hosts=hosts)
-    current, current_quality = clean_hosts(connector.report(start, end), hosts, settings)
-    previous, previous_quality = clean_hosts(connector.report(prior_start, prior_end), hosts, settings)
+    current, current_quality = read_ga4_report(connector, start, end, settings, hosts)
+    previous, previous_quality = read_ga4_report(connector, prior_start, prior_end, settings, hosts)
     return {"current": current, "previous": previous,
             "data_quality": {"current": current_quality, "previous": previous_quality}}
 
 
 @_tool("偵測異常")
 def detect_anomalies(current: dict, previous: dict, rules: dict | None = None) -> list[dict]:
-    """Apply analyst A1–A14 rules; current.baseline is the prior four-week average."""
+    """Apply A1–A14; baseline is the prior four-week average.
+
+    gsc is diagnostic detail; supply gsc_site (unfiltered date-only rows) on each snapshot and
+    baseline for site rules. Missing rows are unknown. Pass per-period data_quality from GA4
+    tools; A13 requires explicit cross_source_comparable=true after verifying scope/timezone.
+    """
     return calculate_anomalies(current, previous, rules)
 
 
 FIXTURE_IGNORED = "示範資料：已忽略 site_url／property_id／production_hosts，內容固定為 example.com 的假資料。"
+
+
+@_tool("網站健檢")
+def website_checkup(question: Literal["traffic", "search", "actions"], days: Literal[7, 28] = 7,
+                    end_date: str | None = None, site_url: str | None = None, property_id: str | None = None,
+                    production_hosts: list[str] | str | None = None) -> dict:
+    """Answer one site-owner question and give evidence and a next step. Use search for Google
+    search visibility and clicks (GSC site_url); traffic for changes in acquisition channels,
+    or actions for tracked key events (GA4 property_id and site_url or production_hosts).
+    Compare adjacent 7- or 28-day periods; end_date is inclusive. The sample defaults to its
+    last recorded date. For a full editorial weekly report use weekly_report instead.
+    """
+    defaults = load_settings()
+    site_url = validate_site_url(site_url)
+    property_id = validate_property_id(property_id)
+    if question == "search":
+        _require(site_url, NEED_SITE)
+    else:
+        _require(property_id, NEED_PROPERTY)
+        _require(production_hosts or site_url, NEED_HOSTS)
+    settings = resolve_report_settings(defaults, site_url, production_hosts)
+    if defaults.connector == "fixture":
+        settings = load_settings({})
+    gsc, ga4 = get_connectors(settings, site_url=site_url, property_id=property_id,
+                              production_hosts=settings.production_hosts, require_hosts=question != "search")
+    return build_checkup(question, gsc, ga4, settings, end_date, days)
 
 
 @_tool("產生週報")
@@ -227,7 +272,9 @@ def weekly_report(end_date: str | None = None, top_n: int = 20,
                   site_url: str | None = None, property_id: str | None = None,
                   production_hosts: list[str] | str | None = None) -> dict | str:
     """產生週報資料（建議優先使用）。伺服器端一次抓取本週、上週與前四週 GSC／GA4，
-    清理測試主機、計算 baseline 週平均並套用 A1–A14 規則，只回傳精簡結果。
+    清理測試主機、計算 baseline 週平均並套用適用的 A1–A14 規則，只回傳精簡結果。
+    GSC 全站用獨立 date-only 控制查詢；query/page 僅診斷明細。GA4 品質 metadata
+    與來源時區另列；空資料為 null，不推定零。未核對跨來源範圍時不評估 A13。
 
     end_date: ISO 日期（YYYY-MM-DD），本週最後一天；省略時用報告時區今天減 GSC 延遲天數。
     top_n: 回傳的異常筆數上限（依優先序排序），findings_total 為總數。
@@ -237,7 +284,7 @@ def weekly_report(end_date: str | None = None, top_n: int = 20,
     production_hosts: 選填，GA4 正式網域清單（list 或逗號分隔字串）；省略時，若有給
     site_url 會從其網域推導（同時納入 www. 子網域），推導不出來才退回環境變數
     SEO_PULSE_PRODUCTION_HOSTS。
-    回傳 periods、totals（GSC／GA4 本週、上週、變化%）、data_quality、top_pages、
+    回傳 periods、totals（GSC／GA4 本週、上週、變化%）、data_quality、data_scope、top_pages、
     top_queries、findings、priority_counts、not_evaluated、warnings；fixture 為 true 時是假資料。
     format="markdown" 時改回傳排好版的繁中週報，數字表格由程式產生，只需替換「本週摘要」與
     「下週建議」兩段的引言佔位文字。
@@ -272,6 +319,10 @@ def build_mcp(runtime=None, **options):
     for function, title in _TOOLS:
         server.tool(name=function.__name__, title=title, annotations=_annotations(title),
                     description=_description(function))(_offloaded(function, runtime))
+    if hasattr(server, "custom_route"):  # The offline tool-function stub has no HTTP transport.
+        from .demo import demo_download, demo_page
+        server.custom_route("/demo", methods=["GET"])(demo_page)
+        server.custom_route("/demo/report.json", methods=["GET"])(demo_download)
     return server
 
 
@@ -322,8 +373,8 @@ def serve(transport, host="127.0.0.1", port=8000, allow_unauthenticated_remote=F
     if transport != "http":
         raise ValueError(f"transport 必須是 stdio 或 http，目前是：{transport}")
     if env.get("SEO_PULSE_PUBLIC_URL"):
-        from .hosting import HostedConfig, run_hosted
-        run_hosted(HostedConfig.from_env(env), host, port)
+        from .hosted_http import HostedConfig, run_hosted
+        run_hosted(HostedConfig.from_env(env), host, port, build_mcp)
         return
     if host not in LOOPBACK_HOSTS and not allow_unauthenticated_remote:
         print(

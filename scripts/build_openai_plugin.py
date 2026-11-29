@@ -50,7 +50,12 @@ def build(icon, out_dir):
     with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as archive:
         archive.write(SOURCE / "plugin.json", "plugin.json")
         archive.write(SOURCE / "mcp.json", "mcp.json")
-        archive.write(ROOT / "skills" / "seo-pulse" / "SKILL.md", "skills/seo-pulse/SKILL.md")
+        skill = (ROOT / "skills" / "seo-pulse" / "SKILL.md").read_text(encoding="utf-8")
+        for source in ("docs/rules.md", "seo_pulse_mcp/config/ctr_benchmarks.json"):
+            reference = "references/" + Path(source).name
+            skill = skill.replace(source, reference)
+            archive.write(ROOT / source, "skills/seo-pulse/" + reference)
+        archive.writestr("skills/seo-pulse/SKILL.md", skill)
         archive.write(icon, "assets/icon.png")
     return target
 

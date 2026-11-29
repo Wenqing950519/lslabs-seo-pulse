@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>$heading｜SEO Pulse 網站健檢示範</title>
+  <style>
+    :root { color-scheme: dark; background: #070b14; color: #f8fafc; font: 100%/1.65 system-ui, sans-serif; }
+    * { box-sizing: border-box; }
+    body { max-width: 52rem; margin: auto; padding: 1.5rem clamp(1rem, 5vw, 3rem) 4rem; }
+    header, footer { display: flex; flex-wrap: wrap; align-items: center; gap: .8rem 1.5rem; }
+    header { padding-bottom: 1rem; border-bottom: 1px solid #334155; color: #a9b7c8; }
+    header img { display: block; width: 7.5rem; height: auto; }
+    h1 { font-size: clamp(1.9rem, 5vw, 3rem); line-height: 1.18; margin: 2rem 0 .75rem; }
+    h2 { font-size: 1.25rem; margin: 2rem 0 .75rem; }
+    p { margin: .6rem 0; }
+    .period, small { color: #b7c4d6; font-variant-numeric: tabular-nums; }
+    nav { display: grid; gap: .4rem; margin-block: 1.4rem 2rem; }
+    nav a { display: block; padding: .5rem .8rem; border-inline-start: .2rem solid #334155; }
+    nav a[aria-current] { color: #fff; border-color: #93c5fd; background: #11203a; text-decoration: none; }
+    .finding { max-width: 47ch; font-size: 1.19rem; }
+    table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+    th, td { padding: .65rem .35rem; text-align: end; border-bottom: 1px solid #334155; }
+    th:first-child { text-align: start; }
+    thead { color: #b7c4d6; }
+    details { border-bottom: 1px solid #334155; }
+    summary { cursor: pointer; padding: .65rem 0; }
+    details p, li { overflow-wrap: anywhere; }
+    details p { margin: 0 0 .8rem 1.25rem; }
+    ul { padding-inline-start: 1.4rem; }
+    a { color: #93c5fd; text-underline-offset: .2em; }
+    :focus-visible { outline: 2px solid #93c5fd; outline-offset: 3px; }
+    footer { margin-top: 2rem; }
+    .primary { display: inline-block; padding: .6rem 1rem; background: #bfdbfe; color: #0f172a;
+               border-radius: .35rem; font-weight: 650; text-decoration: none; }
+  </style>
+</head>
+<body>
+  <header><img src="https://lslabs.tw/brand/logos/ls-labs/ls-labs-logo-white.svg" alt="LS-Labs" width="150" height="40">SEO Pulse</header>
+  <main>
+    <h1>網站健檢</h1>
+    <p>選一個你想問的問題。以下使用 example.com 的合成示範資料。</p>
+    <nav aria-label="想查什麼">$links</nav>
+    <h2>$heading</h2>
+    <p class="finding">$observation</p>
+    <p><strong>下一步</strong>　$next_step</p>
+    <h2 id="metrics">判斷依據</h2>
+    <p class="period">$source<br>本期 $start 至 $end<br>前期 $previous_start 至 $previous_end</p>
+    <table aria-labelledby="metrics">
+      <thead><tr><th scope="col">指標</th><th scope="col">前期</th><th scope="col">本期</th><th scope="col">變化</th></tr></thead>
+      <tbody>$rows</tbody>
+    </table>
+    <details><summary>這些數字能說明什麼？</summary><ul>$notes</ul></details>
+  </main>
+  <footer>
+    <a class="primary" href="$product">查看自己網站的連接方式</a>
+    <a href="/demo/report.json?question=$question" download>下載本題的示範數據（JSON）</a>
+  </footer>
+</body>
+</html>

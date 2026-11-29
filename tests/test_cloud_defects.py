@@ -89,7 +89,7 @@ def test_fixture_report_ignores_site_url_and_says_so(monkeypatch):
 def _report(env, **kwargs):
     from unittest.mock import Mock
     from seo_pulse_mcp.report import build_weekly_report
-    gsc, ga4 = Mock(), Mock()
+    gsc, ga4 = Mock(), Mock(spec=['report'])
     gsc.query.return_value = []
     ga4.report.return_value = [dict(date="2026-10-18", hostName="example.com", sessions=10),
                                dict(date="2026-10-18", hostName="blog.example.com", sessions=5)]

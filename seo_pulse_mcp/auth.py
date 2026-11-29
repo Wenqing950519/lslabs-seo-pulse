@@ -45,6 +45,8 @@ GOOGLE_SCOPES = ("openid", "email", *GSC_SCOPES, *GA4_SCOPES)
 READ_SCOPES = (*GSC_SCOPES, *GA4_SCOPES)
 SCOPE = "seo-pulse.read"
 CALLBACK_PATH = "/oauth/google/callback"
+GEMINI_REDIRECT_HOST = "vertexaisearch.cloud.google.com"
+GEMINI_REDIRECT_URI = f"https://{GEMINI_REDIRECT_HOST}/oauth-redirect"
 CONTACT = "me@lslabs.tw"
 
 STATE_TTL = 600
@@ -150,7 +152,8 @@ def _page(status, title, body):
                f'header span{{color:#94A3B8}}h1{{font-size:1.8rem}}</style></head>'
                f'<body><header><a href="https://lslabs.tw/"><img src="https://lslabs.tw/brand/logos/ls-labs/ls-labs-logo-white.svg" alt="LS-Labs" width="150" height="40"></a><span>SEO Pulse</span></header>'
                f'<main><h1>{html.escape(title)}</h1><p>{html.escape(body)}</p>'
-               f'<p>問題請寄 {contact}。{link}</p></main></body></html>')
+               f'<p>問題請寄 {contact}。{link}</p>'
+               '<p><a href="/demo" referrerpolicy="no-referrer">免登入試看網站健檢</a></p></main></body></html>')
     return HTMLResponse(content, status_code=status, headers={"Cache-Control": "no-store"})
 
 
@@ -179,6 +182,8 @@ class StatelessOAuthProvider:
     def _redirect_allowed(self, uri):
         parsed = urlparse(str(uri))
         host = (parsed.hostname or "").lower()
+        if host == GEMINI_REDIRECT_HOST or host.endswith("." + GEMINI_REDIRECT_HOST):
+            return GEMINI_REDIRECT_HOST in self.redirect_hosts and str(uri) == GEMINI_REDIRECT_URI
         if parsed.scheme == "http":
             return host in ("127.0.0.1", "localhost", "::1")
         return parsed.scheme == "https" and (host in self.redirect_hosts

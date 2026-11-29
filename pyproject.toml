@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "seo-pulse-mcp"
-version = "0.3.0"
-description = "SEO Pulse: local marketing reports MCP"
+version = "0.4.0"
+description = "Read-only website diagnostics using Search Console and Google Analytics"
 authors = [{name="LS-Labs"}]
 requires-python = ">=3.10"
 license = "MIT"
@@ -23,4 +23,4 @@ seo-pulse = "seo_pulse_mcp.server:main"
 include = ["seo_pulse_mcp*"]
 
 [tool.setuptools.package-data]
-seo_pulse_mcp = ["fixtures/*.json", "config/*.json"]
+seo_pulse_mcp = ["fixtures/*.json", "config/*.json", "templates/*.html"]
