@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 
 from seo_pulse_mcp import server
-from seo_pulse_mcp.branding import DISPLAY_NAME, FOOTER
+from seo_pulse_mcp.branding import DISPLAY_NAME, footer
 from seo_pulse_mcp.render import render_markdown
 from seo_pulse_mcp.rules import RULE_LABELS, RULES
 
@@ -37,7 +37,7 @@ def test_markdown_layout_on_fixture(report):
     for warning in report['warnings']:
         assert f'- {warning}' in md
     assert '### P0' in md and f"A10 {RULE_LABELS['A10']}" in md
-    assert md.rstrip().endswith(FOOTER)
+    assert md.rstrip().endswith(footer())
 
 
 def test_markdown_is_deterministic(report):
