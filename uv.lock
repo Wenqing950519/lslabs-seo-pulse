@@ -1484,7 +1484,11 @@ name = "seo-pulse-mcp"
 version = "0.4.0"
 source = { editable = "." }
 dependencies = [
+    { name = "anyio" },
+    { name = "cryptography" },
     { name = "mcp" },
+    { name = "starlette", version = "1.7.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
+    { name = "starlette", version = "1.9.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
     { name = "tzdata", marker = "sys_platform == 'win32'" },
 ]
 
@@ -1497,6 +1501,10 @@ google = [
 ]
 hosted = [
     { name = "google-cloud-firestore" },
+    { name = "httpx" },
+    { name = "pydantic" },
+    { name = "pyjwt", extra = ["crypto"] },
+    { name = "uvicorn" },
 ]
 test = [
     { name = "pytest" },
@@ -1504,14 +1512,21 @@ test = [
 
 [package.metadata]
 requires-dist = [
+    { name = "anyio" },
+    { name = "cryptography" },
     { name = "google-analytics-data", marker = "extra == 'google'" },
     { name = "google-api-python-client", marker = "extra == 'google'" },
     { name = "google-auth", marker = "extra == 'google'" },
     { name = "google-auth-oauthlib", marker = "extra == 'google'" },
     { name = "google-cloud-firestore", marker = "extra == 'hosted'", specifier = ">=2,<3" },
+    { name = "httpx", marker = "extra == 'hosted'" },
     { name = "mcp", specifier = ">=1,<2" },
+    { name = "pydantic", marker = "extra == 'hosted'" },
+    { name = "pyjwt", extras = ["crypto"], marker = "extra == 'hosted'" },
     { name = "pytest", marker = "extra == 'test'", specifier = ">=8" },
+    { name = "starlette" },
     { name = "tzdata", marker = "sys_platform == 'win32'" },
+    { name = "uvicorn", marker = "extra == 'hosted'" },
 ]
 provides-extras = ["test", "google", "hosted"]
 
