@@ -158,6 +158,8 @@ $env:SEO_PULSE_CONNECTOR = 'fixture'
 
 `end_date` 省略時以 `SEO_PULSE_TIMEZONE` 的今天減 `SEO_PULSE_GSC_LAG_DAYS` 天選定日期。這個設定不會轉換來源資料的日界線：GSC 使用美國太平洋時區（`America/Los_Angeles`），GA4 使用各資源的 `time_zone`；兩者另列在 `data_scope`。baseline 是本週之前 28 天（含上週）的點擊／曝光總數除以 4；CTR 以該期間點擊除以曝光計算，平均排名以曝光加權，兩者不取每週或每日比率的算術平均。
 
+單題健檢：`website_checkup(question, days=7, end_date=None, site_url=None, property_id=None, production_hosts=None)`。`question` 為 `search`（Google 搜尋的曝光與點擊，需要 `site_url`）、`traffic`（流量來源的變化）或 `actions`（重要事件；後兩者需要 `property_id`，並以 `site_url` 或 `production_hosts` 指定正式網域），比較相鄰的 7 或 28 天，回傳觀察、證據與一個下一步。要完整週報時改用 `weekly_report`。
+
 追查用工具：`list_sites`、`list_ga4_properties`、`gsc_query(start_date,end_date,dimensions,filters,site_url)`、`gsc_compare_weeks(end_date,dimensions,filters,site_url)`、`ga4_report(start_date,end_date,property_id,production_hosts,site_url,include_metadata)`、`ga4_compare_weeks(end_date,property_id,production_hosts,site_url)`、`detect_anomalies(current,previous,rules)`。`list_ga4_properties` 透過 Google Analytics Admin API 列出可讀的 GA4 資源，GCP 專案需啟用該 API。日期為 ISO 格式且包含起訖日；比較工具取結束日起 7 天及前 7 天。GSC 維度支援 date/query/page、filters 為等值字典。`ga4_report` 預設保留原本的 rows 清單介面，判讀前請使用 `include_metadata=True` 取得 rows 與 `data_quality`；`ga4_compare_weeks` 會保留兩期品質資訊。資料量大或需要完整週報時請用 `weekly_report`。
 
 ### 數據口徑與未知值

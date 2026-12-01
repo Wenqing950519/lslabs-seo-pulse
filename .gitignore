@@ -6,6 +6,7 @@ token*.json
 .venv/
 __pycache__/
 .pytest_cache/
+pytest-of-*/
 *.egg-info/
 build/
 dist/

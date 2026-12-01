@@ -17,8 +17,6 @@ def footer(edition="local"):
     return f"由 [LS-Labs SEO Pulse]({report_link(edition)}) 產生｜MIT"
 
 
-FOOTER = footer()
-
 _DISTRIBUTION_NAME = "seo-pulse-mcp"
 _FALLBACK_VERSION = "0.4.0"
 
