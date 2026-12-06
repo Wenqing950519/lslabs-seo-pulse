@@ -12,7 +12,6 @@ stdio MCP 伺服器（`${CLAUDE_PLUGIN_ROOT}` 換成這個 repo 的絕對路徑�
 import asyncio
 import json
 import os
-import sys
 from pathlib import Path
 
 from mcp import ClientSession
@@ -58,6 +57,6 @@ async def main():
 if __name__ == "__main__":
     try:
         asyncio.run(main())
-    except Exception as exc:  # noqa: BLE001 - 驗收腳本，直接印錯誤並以非 0 結束
-        print(f"失敗：{exc}", file=sys.stderr)
-        sys.exit(1)
+    except Exception as exc:
+        # 驗收腳本：任何失敗都只印一行原因到 stderr，並以結束碼 1 結束。
+        raise SystemExit(f"失敗：{exc}") from exc

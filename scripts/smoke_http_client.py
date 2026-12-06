@@ -13,7 +13,6 @@
 import argparse
 import asyncio
 import json
-import sys
 
 from mcp import ClientSession
 from mcp.client.streamable_http import streamablehttp_client
@@ -75,9 +74,9 @@ def main():
     args = parser.parse_args()
     try:
         asyncio.run(_run(args.url))
-    except Exception as exc:  # noqa: BLE001 - 驗收腳本，直接印錯誤並以非 0 結束
-        print(f"失敗：{exc}", file=sys.stderr)
-        sys.exit(1)
+    except Exception as exc:
+        # 驗收腳本：任何失敗都只印一行原因到 stderr，並以結束碼 1 結束。
+        raise SystemExit(f"失敗：{exc}") from exc
 
 
 if __name__ == "__main__":

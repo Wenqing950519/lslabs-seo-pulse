@@ -5,6 +5,7 @@ import json
 from unittest.mock import Mock
 
 import pytest
+from mcp.server.fastmcp.exceptions import ToolError
 
 from seo_pulse_mcp import events, server
 from seo_pulse_mcp.caller import Caller, acting_for
@@ -51,11 +52,11 @@ async def test_errors_limits_and_cache_hits_are_distinguished(monkeypatch, logge
 
     _connectors(monkeypatch, list_sites)
     with acting_for(ALICE):
-        with pytest.raises(Exception):
+        with pytest.raises(ToolError):
             await server.mcp.call_tool("list_sites", {})
         await server.mcp.call_tool("list_sites", {})
         await server.mcp.call_tool("list_sites", {})
-        with pytest.raises(Exception):
+        with pytest.raises(ToolError):
             await server.mcp.call_tool("gsc_query", {"start_date": "2026-01-01", "end_date": "2026-01-02",
                                                      "dimensions": ["query"], "site_url": "sc-domain:example.com"})
     records = logged()
@@ -66,10 +67,9 @@ async def test_errors_limits_and_cache_hits_are_distinguished(monkeypatch, logge
 
 async def test_bad_input_is_a_warning(monkeypatch, logged):
     monkeypatch.setattr(server, "RUNTIME", ToolRuntime())
-    with acting_for(ALICE):
-        with pytest.raises(Exception):
-            await server.mcp.call_tool("gsc_query", {"start_date": "2026-01-01", "end_date": "2026-01-02",
-                                                     "dimensions": ["query"], "site_url": "example.com"})
+    with acting_for(ALICE), pytest.raises(ToolError):
+        await server.mcp.call_tool("gsc_query", {"start_date": "2026-01-01", "end_date": "2026-01-02",
+                                                 "dimensions": ["query"], "site_url": "example.com"})
     [record] = logged()
     assert record["outcome"] == "error" and record["error_type"] == "ValueError" and record["severity"] == "WARNING"
 

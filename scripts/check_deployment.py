@@ -54,7 +54,8 @@ def validate(env):
         config = HostedConfig.from_env(env)
         TokenCodec(config.token_keys)
     except Exception:
-        # Runtime exceptions can contain input values; never echo them.
+        # Catch everything: any exception message here can contain input values (secrets),
+        # and an uncaught one would print them in a traceback. Never echo them.
         errors.append('hosted config invalid: check HTTPS origin, required fields, invitation policy, HMAC/namespace, Fernet keys and numeric limits')
     return errors
 
@@ -66,7 +67,7 @@ def main():
     args = parser.parse_args()
     try:
         env = dict(os.environ) if args.process_env else read_env(args.env_file)
-    except Exception:
+    except (OSError, ValueError):
         print('ERROR: cannot read configuration; use unique KEY=value lines, no shell expansion')
         return 1
     errors = validate(env)
