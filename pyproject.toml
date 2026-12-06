@@ -12,7 +12,7 @@ license = "MIT"
 dependencies = ["mcp>=1,<2", "anyio", "cryptography", "starlette", "tzdata; sys_platform == 'win32'"]
 
 [project.optional-dependencies]
-test = ["pytest>=8"]
+test = ["pytest>=8", "ruff==0.17.6"]
 google = ["google-auth", "google-auth-oauthlib", "google-api-python-client", "google-analytics-data"]
 hosted = ["google-cloud-firestore>=2,<3", "httpx", "pydantic", "pyjwt[crypto]", "uvicorn"]
 
@@ -24,3 +24,20 @@ include = ["seo_pulse_mcp*"]
 
 [tool.setuptools.package-data]
 seo_pulse_mcp = ["fixtures/*.json", "config/*.json", "templates/*.html"]
+
+# 壞味道守門：標準見 LS-Labs 工作區的 docs/code-smell-gate.md，自我檢查是 scripts/smell_gate.py。
+# 一律以 `ruff check --ignore-noqa .` 執行，所以行內 `# noqa` 無效。
+[tool.ruff.lint]
+select = [
+    "F", "E9", "B", "C90", "SIM", "ERA", "T20", "ARG", "S110", "S112", "BLE", "FIX", "PIE", "RET", "PERF",
+    "RUF100", "PLR0911", "PLR0912", "PLR0913", "PLR0915",
+]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 20
+
+[tool.ruff.lint.pylint]
+max-args = 5
+max-branches = 12
+max-returns = 6
+max-statements = 50
