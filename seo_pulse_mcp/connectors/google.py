@@ -6,15 +6,16 @@ from googleapiclient.discovery import build
 from google.analytics.data_v1beta import BetaAnalyticsDataClient
 
 from .base import GSCConnector, GA4Connector
-from .credentials import (  # noqa: F401 (re-exported for backward-compatible access)
-    AUTH_REQUIRED,
-    GA4_SCOPES,
-    GSC_SCOPES,
-    CredentialProvider,
-    LocalFileCredentialProvider,
-    _credentials,
-    authenticate,
-    local_provider,
+from .credentials import local_provider
+# Re-exported for backward-compatible access; `X as X` marks each name as an intentional export.
+from .credentials import (
+    AUTH_REQUIRED as AUTH_REQUIRED,
+    GA4_SCOPES as GA4_SCOPES,
+    GSC_SCOPES as GSC_SCOPES,
+    CredentialProvider as CredentialProvider,
+    LocalFileCredentialProvider as LocalFileCredentialProvider,
+    _credentials as _credentials,
+    authenticate as authenticate,
 )
 
 

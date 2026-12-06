@@ -3,6 +3,7 @@
 import argparse
 import asyncio
 import hashlib
+import importlib
 import json
 import re
 import sys
@@ -49,9 +50,9 @@ def _load_server():
     from seo_pulse_mcp import server
 
     try:
-        import mcp.server.fastmcp  # noqa: F401
-    except ImportError:
-        raise SystemExit("找不到官方 mcp SDK，無法產生合約 / the real `mcp` SDK is required")
+        importlib.import_module("mcp.server.fastmcp")
+    except ImportError as exc:
+        raise SystemExit("找不到官方 mcp SDK，無法產生合約 / the real `mcp` SDK is required") from exc
     if not hasattr(server.mcp, "list_tools"):
         raise SystemExit("伺服器使用的是替代 stub，無法產生合約 / server fell back to the stub FastMCP")
     return server

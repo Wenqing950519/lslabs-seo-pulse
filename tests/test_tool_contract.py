@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-import mcp  # noqa: F401
+importlib.import_module("mcp")  # These tests need the real SDK: fail at import, never skip.
 
 ROOT = Path(__file__).resolve().parent.parent
 MANIFESTS = [
