@@ -160,10 +160,10 @@ def build_app(config, mcp_factory, *, http_transport=None, state_store=None):
         resource=AnyHttpUrl(provider.resource_url), authorization_servers=[AnyHttpUrl(config.public_url)],
         scopes_supported=[SCOPE], resource_name="SEO Pulse", resource_documentation=AnyHttpUrl(WEBSITE_URL))
 
-    async def landing(request):
+    async def landing(_request):
         return RedirectResponse(LANDING, 302)
 
-    async def health(request):
+    async def health(_request):
         try:
             await state_call(state_store.check_available)
         except AdmissionUnavailable:
@@ -171,7 +171,7 @@ def build_app(config, mcp_factory, *, http_transport=None, state_store=None):
         return PlainTextResponse("ok", headers={"Cache-Control": "no-store"})
 
     def text_file(content):
-        async def serve_file(request):
+        async def serve_file(_request):
             return PlainTextResponse(content)
         return serve_file
 

@@ -12,15 +12,15 @@ try:
 except ImportError:
     # Keep tool functions usable offline; no substitute MCP protocol is invented.
     class ToolAnnotations:
-        def __init__(self, **kwargs):
+        def __init__(self, **_kwargs):
             pass
 
     class TransportSecuritySettings:
-        def __init__(self, **kwargs):
+        def __init__(self, **_kwargs):
             pass
 
     class Icon:
-        def __init__(self, **kwargs):
+        def __init__(self, **_kwargs):
             pass
 
     def get_access_token():
@@ -31,15 +31,15 @@ except ImportError:
             self.version = None
 
     class FastMCP:
-        def __init__(self, name, instructions=None, **kwargs):
+        def __init__(self, name, instructions=None, **_kwargs):
             self.name = name
             self.instructions = instructions
             self._mcp_server = _StubMCPServer()
 
-        def tool(self, *args, **kwargs):
+        def tool(self, *_args, **_kwargs):
             return lambda function: function
 
-        def run(self, **kwargs):
+        def run(self, **_kwargs):
             raise RuntimeError("Install the official mcp SDK to run stdio: pip install 'mcp>=1,<2'")
 from .caller import Caller, current_caller
 from .connectors import get_connectors
