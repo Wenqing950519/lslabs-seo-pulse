@@ -244,7 +244,12 @@ def read_base_budget(root, ref, failures):
     if git("rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}").returncode != 0:
         failures.append(f"找不到基準提交 {ref}，無法確認預算沒有放寬（CI 的 checkout 要設 fetch-depth: 0 才拿得到預設分支）。")
         return None
+    # 用目錄清單判斷基準提交有沒有預算檔；有檔卻讀不到內容時不能當成沒有。
+    listed = git("ls-tree", "--name-only", ref, "--", BUDGET_FILE)
     shown = git("show", f"{ref}:{BUDGET_FILE}")
+    if listed.stdout.strip() and shown.returncode != 0:
+        failures.append(f"{ref} 有 {BUDGET_FILE} 但讀不到內容，無法確認預算沒有放寬。")
+        return None
     if shown.returncode != 0:
         print(f"{ref} 還沒有 {BUDGET_FILE}，略過與基準提交的比較。")
         return None
