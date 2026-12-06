@@ -53,6 +53,9 @@ max-statements = 50
 "scripts/check_deployment.py" = ["BLE001"]
 # 必須攔下所有例外：後端不管丟出什麼都要拒絕呼叫，而且不能帶出內部錯誤細節（該處有註解）。
 "seo_pulse_mcp/admission.py" = ["BLE001"]
+# CredentialProvider.get(service, context) 是對外介面的簽章：兩個實作各有一個用不到的參數，
+# 改名會讓以參數名稱呼叫的外部程式壞掉，所以保留原名並登記在這裡。
+"seo_pulse_mcp/connectors/credentials.py" = ["ARG002"]
 # 既有結構性項目，只能減少。改到這些檔案裡超標的函式時順手拆小，再刪掉對應的規則代碼。
 # server.py 的三筆是 MCP 工具的參數個數，屬於對外契約，不改契約就不會減少。
 "seo_pulse_mcp/anomalies.py" = ["C901", "PLR0912", "PLR0913", "PLR0915"]

@@ -3,6 +3,7 @@
     "ruff"
   ],
   "suppressions": {
+    "ARG002": 2,
     "BLE001": 2,
     "C901": 1,
     "PLR0911": 1,
