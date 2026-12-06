@@ -63,7 +63,8 @@ def repo(tmp_path):
     (root / ".github" / "workflows").mkdir(parents=True)
     (root / "tests").mkdir()
     (root / ".github" / "workflows" / "ci.yml").write_text(
-        "- run: ruff check --ignore-noqa .\n- run: python scripts/smell_gate.py --base HEAD~1\n", encoding="utf-8")
+        "- run: ruff check --ignore-noqa .\n- run: python scripts/smell_gate.py --base origin/master\n",
+        encoding="utf-8")
     (root / "tests" / "test_smell_gate.py").write_text("# runs --ignore-noqa and smell_gate.py\n", encoding="utf-8")
     (root / "pyproject.toml").write_text(_pyproject(), encoding="utf-8")
     (root / "wide.py").write_text(WIDE.format(n=1), encoding="utf-8")
@@ -138,7 +139,10 @@ def test_unwired_gate_and_second_config_fail(repo, capsys):
 
 
 def test_budget_may_not_be_looser_than_the_base_commit(repo, capsys):
-    assert gate.main(["--base", "HEAD"], repo) == 0, "a base without a budget is skipped"
+    _fails_with(repo, capsys, "找不到基準提交 HEAD", arguments=["--base", "HEAD"])
+    _git(repo, "add", "-A", ":!smell-budget.json")
+    _git(repo, "commit", "-q", "-m", "before the gate")
+    assert gate.main(["--base", "HEAD"], repo) == 0, "a base commit without a budget is skipped"
     _git(repo, "add", "-A")
     _git(repo, "commit", "-q", "-m", "base")
     assert gate.main(["--base", "HEAD"], repo) == 0

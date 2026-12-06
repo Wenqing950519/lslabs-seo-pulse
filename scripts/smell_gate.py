@@ -199,8 +199,9 @@ def check_wiring(root, tools, failures):
             failures.append(f"CI 必須執行 {tool} check --ignore-noqa。")
         if not re.search(rf'"{re.escape(tool)}==[0-9][^"]*"', pyproject):
             failures.append(f"pyproject.toml 必須釘死 {tool} 的版本（{tool}==x.y.z）。")
-    if "smell_gate.py --base" not in ci:
-        failures.append("CI 必須執行 python scripts/smell_gate.py --base <基準提交>。")
+    # 比對預設分支而不是前一個提交：一次推多個提交時，放寬藏在前面的提交也查得到。
+    if not re.search(r"smell_gate\.py --base origin/[\w./-]+", ci):
+        failures.append("CI 必須執行 python scripts/smell_gate.py --base origin/<預設分支>。")
     wiring = root / PYTEST_WIRING
     test = wiring.read_text(encoding="utf-8") if wiring.is_file() else ""
     if "--ignore-noqa" not in test or "smell_gate.py" not in test:
@@ -234,9 +235,16 @@ def write_budget(path, actual, failures):
     print(f"已寫入 {BUDGET_FILE}")
 
 
-def read_base_budget(root, ref):
-    shown = subprocess.run(["git", "show", f"{ref}:{BUDGET_FILE}"], cwd=root, capture_output=True, text=True,
-                           encoding="utf-8", check=False)
+def read_base_budget(root, ref, failures):
+    def git(*arguments):
+        return subprocess.run(["git", *arguments], cwd=root, capture_output=True, text=True, encoding="utf-8",
+                              check=False)
+
+    # 基準提交讀不到時不能當成「沒有舊預算」放行：只有提交存在、裡面確實沒有預算檔，才略過比較。
+    if git("rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}").returncode != 0:
+        failures.append(f"找不到基準提交 {ref}，無法確認預算沒有放寬（CI 的 checkout 要設 fetch-depth: 0 才拿得到預設分支）。")
+        return None
+    shown = git("show", f"{ref}:{BUDGET_FILE}")
     if shown.returncode != 0:
         print(f"{ref} 還沒有 {BUDGET_FILE}，略過與基準提交的比較。")
         return None
@@ -244,7 +252,7 @@ def read_base_budget(root, ref):
 
 
 def check_against_base(root, budget, ref, failures):
-    base = read_base_budget(root, ref)
+    base = read_base_budget(root, ref, failures)
     if base is None:
         return
     compare_all(f"相對 {ref} 的", budget, base, False, failures)
