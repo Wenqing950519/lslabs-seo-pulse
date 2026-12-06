@@ -227,9 +227,9 @@ def test_failed_refresh_requires_auth(tmp_path):
     credentials = Mock(expired=True, refresh_token='revoked', valid=False)
     credentials.refresh.side_effect = creds.RefreshError('revoked')
     with patch.object(creds.Credentials, 'from_authorized_user_info', return_value=credentials), \
-         patch.object(creds, 'Request', return_value='transport'):
-        with pytest.raises(RuntimeError, match='seo-pulse auth'):
-            g._credentials('ga4')
+         patch.object(creds, 'Request', return_value='transport'), \
+         pytest.raises(RuntimeError, match='seo-pulse auth'):
+        g._credentials('ga4')
 
 
 def test_valid_cache_no_refresh(tmp_path):

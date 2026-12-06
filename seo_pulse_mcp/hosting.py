@@ -1,6 +1,13 @@
 """Convenience entry points for embedding the SEO Pulse hosted app in Python."""
 from . import hosted_http
-from .hosted_http import DEFAULT_ORIGINS, DEFAULT_REDIRECT_HOSTS, LANDING, HostedConfig, uvicorn_config
+# Re-exported so embedders import everything from this module; `X as X` marks an intentional export.
+from .hosted_http import (
+    DEFAULT_ORIGINS as DEFAULT_ORIGINS,
+    DEFAULT_REDIRECT_HOSTS as DEFAULT_REDIRECT_HOSTS,
+    LANDING as LANDING,
+    HostedConfig as HostedConfig,
+    uvicorn_config as uvicorn_config,
+)
 
 
 def build_app(config, http_transport=None, state_store=None):

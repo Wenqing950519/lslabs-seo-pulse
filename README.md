@@ -65,6 +65,14 @@ py -m venv .venv
 
 使用官方 `mcp` Python SDK FastMCP，以 stdio 啟動：`python -m seo_pulse_mcp.server`。
 
+### 壞味道守門
+
+`pytest` 會一併執行 `ruff check --ignore-noqa .` 與 `scripts/smell_gate.py`（寫在 `tests/test_smell_gate.py`），CI 也會跑，沒過就不能交付。它檢查兩件事：ruff（沒用到的程式、吞掉錯誤的 except、遺留的 TODO 與 print、過於複雜或過長的函式）、`scripts/smell_gate.py`（守門仍接在測試與 CI 上，豁免沒有變多）。單獨執行時用 `.venv/bin/python -m ruff check --ignore-noqa .` 與 `.venv/bin/python scripts/smell_gate.py`，Windows 把 `.venv/bin/python` 換成 `.venv\Scripts\python.exe`。
+
+守門沒過時，修掉壞味道本身：刪掉不用的程式、把重複的部分抽成共用函式、把過大的函式拆開、在 except 裡處理錯誤或寫下為什麼可以略過。不要用這些方式讓它變綠：加 `# noqa` 註解（`--ignore-noqa` 已讓它無效）、把檔案加進任何 ignore 清單、關掉規則或調鬆門檻、在 `pyproject.toml` 的 `per-file-ignores` 或 `smell-budget.json` 增加項目、拿掉 ruff 的測試或 CI 步驟。確實需要豁免時先問李昇，同意後才改，並在設定檔寫下原因。
+
+`pyproject.toml` 的 `[tool.ruff.lint.per-file-ignores]` 裡指定單一檔案的項目，記的是守門上線前就存在的問題，只能減少。改到名單上的函式時順手拆小，再刪掉該檔案對應的規則代碼並執行 `.venv/bin/python scripts/smell_gate.py --write`。完整標準見 LS-Labs 工作區的 `docs/code-smell-gate.md`。
+
 ## 掛載到 Claude
 
 Claude Desktop：編輯設定檔（Windows 為 `%APPDATA%\Claude\claude_desktop_config.json`，macOS 為 `~/Library/Application Support/Claude/claude_desktop_config.json`），把路徑換成此 repo 的絕對路徑後重新啟動 Claude。Windows 範例：

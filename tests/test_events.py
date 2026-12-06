@@ -5,6 +5,7 @@ import json
 from unittest.mock import Mock
 
 import pytest
+from mcp.server.fastmcp.exceptions import ToolError
 
 from seo_pulse_mcp import events, server
 from seo_pulse_mcp.caller import Caller, acting_for
@@ -27,7 +28,7 @@ def _connectors(monkeypatch, list_sites):
 
 async def test_successful_call_is_logged_without_identity(monkeypatch, logged):
     monkeypatch.setattr(server, "RUNTIME", ToolRuntime())
-    _connectors(monkeypatch, lambda: [])
+    _connectors(monkeypatch, list)
     with acting_for(ALICE):
         await server.mcp.call_tool("list_sites", {})
     [record] = logged()
@@ -36,7 +37,7 @@ async def test_successful_call_is_logged_without_identity(monkeypatch, logged):
     assert record["subject"] == events.subject_hash("google-sub-alice") and len(record["subject"]) == 12
     assert record["day_total"] == 1 and record["duration_ms"] >= 0
     text = json.dumps(record)
-    assert "alice" not in text and "google-sub-alice" not in text and "rt" != record.get("subject")
+    assert "alice" not in text and "google-sub-alice" not in text and record.get("subject") != "rt"
 
 
 async def test_errors_limits_and_cache_hits_are_distinguished(monkeypatch, logged):
@@ -51,11 +52,11 @@ async def test_errors_limits_and_cache_hits_are_distinguished(monkeypatch, logge
 
     _connectors(monkeypatch, list_sites)
     with acting_for(ALICE):
-        with pytest.raises(Exception):
+        with pytest.raises(ToolError):
             await server.mcp.call_tool("list_sites", {})
         await server.mcp.call_tool("list_sites", {})
         await server.mcp.call_tool("list_sites", {})
-        with pytest.raises(Exception):
+        with pytest.raises(ToolError):
             await server.mcp.call_tool("gsc_query", {"start_date": "2026-01-01", "end_date": "2026-01-02",
                                                      "dimensions": ["query"], "site_url": "sc-domain:example.com"})
     records = logged()
@@ -66,17 +67,16 @@ async def test_errors_limits_and_cache_hits_are_distinguished(monkeypatch, logge
 
 async def test_bad_input_is_a_warning(monkeypatch, logged):
     monkeypatch.setattr(server, "RUNTIME", ToolRuntime())
-    with acting_for(ALICE):
-        with pytest.raises(Exception):
-            await server.mcp.call_tool("gsc_query", {"start_date": "2026-01-01", "end_date": "2026-01-02",
-                                                     "dimensions": ["query"], "site_url": "example.com"})
+    with acting_for(ALICE), pytest.raises(ToolError):
+        await server.mcp.call_tool("gsc_query", {"start_date": "2026-01-01", "end_date": "2026-01-02",
+                                                 "dimensions": ["query"], "site_url": "example.com"})
     [record] = logged()
     assert record["outcome"] == "error" and record["error_type"] == "ValueError" and record["severity"] == "WARNING"
 
 
 async def test_local_calls_stay_silent(monkeypatch, logged):
     monkeypatch.setattr(server, "RUNTIME", ToolRuntime())
-    _connectors(monkeypatch, lambda: [])
+    _connectors(monkeypatch, list)
     await server.mcp.call_tool("list_sites", {})
     assert logged() == []
 

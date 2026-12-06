@@ -101,7 +101,7 @@ class LocalFileCredentialProvider(CredentialProvider):
     def __init__(self):
         self._cache = {}
 
-    def get(self, service, context=None):
+    def get(self, service, context=None):  # A local call has no caller context; the parameter is part of the interface.
         key = (service, os.environ.get("SEO_PULSE_TOKEN_DIR"))
         with self._locks[service]:
             credentials = self._cache.get(key)
@@ -161,7 +161,7 @@ class RemoteUserCredentialProvider(CredentialProvider):
         with self._guard:
             self._cache.pop(key, None)
 
-    def get(self, service, context=None):
+    def get(self, service, context=None):  # One Google grant covers both services; the parameter is part of the interface.
         if context is None or not getattr(context, "google_refresh_token", None):
             raise RuntimeError(REMOTE_AUTH_REQUIRED)
         key = self._key(context.google_refresh_token)

@@ -12,7 +12,6 @@ stdio MCP 伺服器（`${CLAUDE_PLUGIN_ROOT}` 換成這個 repo 的絕對路徑�
 import asyncio
 import json
 import os
-import sys
 from pathlib import Path
 
 from mcp import ClientSession
@@ -33,20 +32,19 @@ def _server_params(manifest_name):
 async def _run_one(manifest_name):
     print(f"=== {manifest_name} ===")
     params = _server_params(manifest_name)
-    async with stdio_client(params) as (read, write):
-        async with ClientSession(read, write) as session:
-            await session.initialize()
+    async with stdio_client(params) as (read, write), ClientSession(read, write) as session:
+        await session.initialize()
 
-            tools = (await session.list_tools()).tools
-            names = sorted(tool.name for tool in tools)
-            print(f"list_tools：{len(names)} 個工具：{', '.join(names)}")
+        tools = (await session.list_tools()).tools
+        names = sorted(tool.name for tool in tools)
+        print(f"list_tools：{len(names)} 個工具：{', '.join(names)}")
 
-            result = await session.call_tool("weekly_report", {"format": "markdown"})
-            if result.isError:
-                raise RuntimeError(f"weekly_report 呼叫失敗：{result.content}")
-            markdown = result.structuredContent["result"]
-            print('weekly_report(format="markdown") 前 15 行：')
-            print("\n".join(markdown.splitlines()[:15]))
+        result = await session.call_tool("weekly_report", {"format": "markdown"})
+        if result.isError:
+            raise RuntimeError(f"weekly_report 呼叫失敗：{result.content}")
+        markdown = result.structuredContent["result"]
+        print('weekly_report(format="markdown") 前 15 行：')
+        print("\n".join(markdown.splitlines()[:15]))
     print()
 
 
@@ -58,6 +56,6 @@ async def main():
 if __name__ == "__main__":
     try:
         asyncio.run(main())
-    except Exception as exc:  # noqa: BLE001 - 驗收腳本，直接印錯誤並以非 0 結束
-        print(f"失敗：{exc}", file=sys.stderr)
-        sys.exit(1)
+    except Exception as exc:
+        # 驗收腳本：任何失敗都只印一行原因到 stderr，並以結束碼 1 結束。
+        raise SystemExit(f"失敗：{exc}") from exc

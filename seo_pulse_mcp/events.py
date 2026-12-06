@@ -12,7 +12,8 @@ import sys
 
 
 def write(line):
-    print(line, file=sys.stderr, flush=True)
+    sys.stderr.write(f"{line}\n")
+    sys.stderr.flush()
 
 
 def subject_hash(subject):

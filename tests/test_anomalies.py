@@ -136,8 +136,7 @@ def test_actual_minimum_boundary(rule,volume):
         elif rule=='A5': n['impressions']=v;n['clicks']=0
         elif rule=='A6': n['impressions']=v
         elif rule=='A7': o['impressions']=v
-        elif rule=='A8': n['impressions']=v
-        elif rule=='A9': n['impressions']=v
+        elif rule in ('A8','A9'): n['impressions']=v
         elif rule=='A10': old['ga4'][0]['sessions']=v;now['ga4'][0]['sessions']=v*.7
         elif rule=='A11': old['ga4'][0]['keyEvents']=v;now['ga4'][0]['keyEvents']=v*.6
         elif rule=='A12': old['ga4'][0]['sessions']=v/1.5;now['ga4'][0]['sessions']=v

@@ -84,7 +84,7 @@ class ToolRuntime:
         # Only hosted calls are logged; local stdio users get no stderr noise.
         log = (lambda outcome, severity="INFO", **fields: events.emit(
             "tool_call", severity, tool=name, outcome=outcome, subject=events.subject_hash(subject), **fields)
-        ) if caller is not None else (lambda *a, **k: None)
+        ) if caller is not None else (lambda *_a, **_k: None)
         started = self._clock()
         if caller is not None and self.require_shared and self.shared_store is None:
             log("error", "ERROR", error_type="AdmissionUnavailable")

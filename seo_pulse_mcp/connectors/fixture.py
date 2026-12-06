@@ -29,7 +29,7 @@ class FixtureGSCConnector(GSCConnector):
         grouped = {}
         for row in rows:
             key = tuple(row[d] for d in dimensions)
-            item = grouped.setdefault(key, {**dict(zip(dimensions, key)), "clicks": 0,
+            item = grouped.setdefault(key, {**dict(zip(dimensions, key, strict=True)), "clicks": 0,
                                            "impressions": 0, "position": 0})
             item["clicks"] += row["clicks"]
             item["impressions"] += row["impressions"]

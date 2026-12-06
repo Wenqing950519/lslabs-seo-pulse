@@ -71,7 +71,7 @@ def detect_anomalies(current, previous, rules=None, settings=None):
     caller_verified = all(snapshot.get('ga4_evaluable') is True for snapshot in (current, previous))
     ga_evaluable = (metadata_verified or caller_verified) and all(
         snapshot.get('ga4_evaluable') is not False and quality.get('ga4_evaluable') is not False
-        for snapshot, quality in zip((current, previous), qualities))
+        for snapshot, quality in zip((current, previous), qualities, strict=True))
     # Explicit caller verification cannot override known metadata limitations.
     if any('time_zone' in quality for quality in qualities):
         ga_evaluable = ga_evaluable and matching_zones

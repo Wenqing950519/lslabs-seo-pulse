@@ -12,15 +12,15 @@ try:
 except ImportError:
     # Keep tool functions usable offline; no substitute MCP protocol is invented.
     class ToolAnnotations:
-        def __init__(self, **kwargs):
+        def __init__(self, **_kwargs):
             pass
 
     class TransportSecuritySettings:
-        def __init__(self, **kwargs):
+        def __init__(self, **_kwargs):
             pass
 
     class Icon:
-        def __init__(self, **kwargs):
+        def __init__(self, **_kwargs):
             pass
 
     def get_access_token():
@@ -31,15 +31,15 @@ except ImportError:
             self.version = None
 
     class FastMCP:
-        def __init__(self, name, instructions=None, **kwargs):
+        def __init__(self, name, instructions=None, **_kwargs):
             self.name = name
             self.instructions = instructions
             self._mcp_server = _StubMCPServer()
 
-        def tool(self, *args, **kwargs):
+        def tool(self, *_args, **_kwargs):
             return lambda function: function
 
-        def run(self, **kwargs):
+        def run(self, **_kwargs):
             raise RuntimeError("Install the official mcp SDK to run stdio: pip install 'mcp>=1,<2'")
 from .caller import Caller, current_caller
 from .connectors import get_connectors
@@ -377,18 +377,16 @@ def serve(transport, host="127.0.0.1", port=8000, allow_unauthenticated_remote=F
         run_hosted(HostedConfig.from_env(env), host, port, build_mcp)
         return
     if host not in LOOPBACK_HOSTS and not allow_unauthenticated_remote:
-        print(
+        sys.stderr.write(
             f"拒絕啟動：綁定非本機位址 {host} 需要加上 --allow-unauthenticated-remote 旗標"
             "（本機 HTTP 模式沒有任何認證，任何能連上這個位址的人都能呼叫所有工具）。"
-            "要對外提供服務請改用雲端模式（設定 SEO_PULSE_PUBLIC_URL，見 docs/hosting.md）。",
-            file=sys.stderr,
+            "要對外提供服務請改用雲端模式（設定 SEO_PULSE_PUBLIC_URL，見 docs/hosting.md）。\n"
         )
         raise SystemExit(1)
     if host not in LOOPBACK_HOSTS:
-        print(
+        sys.stderr.write(
             f"警告：正在以未經認證的方式對外綁定 {host}:{port}。這是暫時的本機測試設定，"
-            "任何能連到這個位址的人都能讀取你設定的 GSC／GA4 資料，請勿對外開放或長期執行。",
-            file=sys.stderr,
+            "任何能連到這個位址的人都能讀取你設定的 GSC／GA4 資料，請勿對外開放或長期執行。\n"
         )
     mcp.settings.host = host
     mcp.settings.port = port
@@ -418,11 +416,11 @@ def main(argv=None):
     if args.command == "auth":
         from .connectors.google import authenticate
         authenticate()
-        print("Google 唯讀授權已完成。")
+        sys.stdout.write("Google 唯讀授權已完成。\n")
         return
     if args.command == "keygen":
         from cryptography.fernet import Fernet
-        print(Fernet.generate_key().decode())
+        sys.stdout.write(Fernet.generate_key().decode() + "\n")
         return
     transport, host, port, allow_remote = resolve_runtime_config(args)
     serve(transport, host, port, allow_remote)

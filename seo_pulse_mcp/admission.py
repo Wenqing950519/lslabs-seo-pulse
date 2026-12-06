@@ -73,6 +73,8 @@ class SharedAdmissionStore:
         except (LimitExceeded, AdmissionUnavailable):
             raise
         except Exception:
+            # Fail closed on whatever the backend raises, and drop the cause: backend
+            # messages can hold internal details that must not reach a caller or a log.
             raise AdmissionUnavailable() from None
 
     def check_available(self):
