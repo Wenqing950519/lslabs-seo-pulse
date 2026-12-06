@@ -72,7 +72,8 @@ class GoogleGSCConnector(GSCConnector):
             rows = client.searchanalytics().query(siteUrl=site, body=dict(body)).execute().get("rows", [])
             for row in rows:
                 clicks, impressions = row.get("clicks", 0), row.get("impressions", 0)
-                result.append({**dict(zip(dimensions, row.get("keys", []))),
+                # strict=False: Google decides how many keys a row carries; pair what came back.
+                result.append({**dict(zip(dimensions, row.get("keys", []), strict=False)),
                                "clicks": clicks, "impressions": impressions,
                                "position": row.get("position", 0),
                                "ctr": clicks / impressions if impressions else 0})
@@ -133,7 +134,7 @@ class GoogleGA4Connector(GA4Connector):
                 "limit": 25000, "offset": offset})
             metadata_pages.append(_ga4_metadata(response))
             for row in response.rows:
-                item = dict(zip(dimensions, (v.value for v in row.dimension_values)))
+                item = dict(zip(dimensions, (v.value for v in row.dimension_values), strict=False))
                 item["date"] = datetime.strptime(item["date"], "%Y%m%d").date().isoformat()
                 item.update(sessions=int(row.metric_values[0].value), keyEvents=float(row.metric_values[1].value))
                 result.append(item)
