@@ -28,7 +28,7 @@ def _connectors(monkeypatch, list_sites):
 
 async def test_successful_call_is_logged_without_identity(monkeypatch, logged):
     monkeypatch.setattr(server, "RUNTIME", ToolRuntime())
-    _connectors(monkeypatch, lambda: [])
+    _connectors(monkeypatch, list)
     with acting_for(ALICE):
         await server.mcp.call_tool("list_sites", {})
     [record] = logged()
@@ -37,7 +37,7 @@ async def test_successful_call_is_logged_without_identity(monkeypatch, logged):
     assert record["subject"] == events.subject_hash("google-sub-alice") and len(record["subject"]) == 12
     assert record["day_total"] == 1 and record["duration_ms"] >= 0
     text = json.dumps(record)
-    assert "alice" not in text and "google-sub-alice" not in text and "rt" != record.get("subject")
+    assert "alice" not in text and "google-sub-alice" not in text and record.get("subject") != "rt"
 
 
 async def test_errors_limits_and_cache_hits_are_distinguished(monkeypatch, logged):
@@ -76,7 +76,7 @@ async def test_bad_input_is_a_warning(monkeypatch, logged):
 
 async def test_local_calls_stay_silent(monkeypatch, logged):
     monkeypatch.setattr(server, "RUNTIME", ToolRuntime())
-    _connectors(monkeypatch, lambda: [])
+    _connectors(monkeypatch, list)
     await server.mcp.call_tool("list_sites", {})
     assert logged() == []
 

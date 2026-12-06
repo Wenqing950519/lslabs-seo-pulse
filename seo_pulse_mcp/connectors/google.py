@@ -105,10 +105,10 @@ class GoogleGA4Connector(GA4Connector):
                                        "請改從 GA4「管理 → 資源設定」查詢資源 ID。") from None
                 raise
             for account in page.get("accountSummaries", []):
-                for prop in account.get("propertySummaries", []):
-                    result.append({"property_id": prop["property"].split("/")[-1],
-                                   "display_name": prop.get("displayName", ""),
-                                   "account_name": account.get("displayName", "")})
+                result.extend({"property_id": prop["property"].split("/")[-1],
+                               "display_name": prop.get("displayName", ""),
+                               "account_name": account.get("displayName", "")}
+                              for prop in account.get("propertySummaries", []))
             token = page.get("nextPageToken")
             if not token:
                 return result

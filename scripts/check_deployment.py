@@ -36,10 +36,10 @@ def validate(env):
     for key, expected in [('SEO_PULSE_CONNECTOR', 'google'), ('SEO_PULSE_TRANSPORT', 'http')]:
         if env.get(key) != expected:
             errors.append(f'{key}: must be {expected} (Dockerfile supplies this default)')
-    for key in ('SEO_PULSE_GSC_SITE_URL', 'SEO_PULSE_GA4_PROPERTY_ID', 'SEO_PULSE_PRODUCTION_HOSTS',
-                'SEO_PULSE_GOOGLE_CLIENT_SECRET', 'SEO_PULSE_TOKEN_DIR'):
-        if env.get(key):
-            errors.append(f'{key}: local-only setting must not be used in hosted deployment')
+    local_only = ('SEO_PULSE_GSC_SITE_URL', 'SEO_PULSE_GA4_PROPERTY_ID', 'SEO_PULSE_PRODUCTION_HOSTS',
+                  'SEO_PULSE_GOOGLE_CLIENT_SECRET', 'SEO_PULSE_TOKEN_DIR')
+    errors.extend(f'{key}: local-only setting must not be used in hosted deployment'
+                  for key in local_only if env.get(key))
     if env.get('SEO_PULSE_OPEN_SIGNUP', '0') not in ('0', '1'):
         errors.append('SEO_PULSE_OPEN_SIGNUP: use 0 or 1')
     if env.get('GOOGLE_APPLICATION_CREDENTIALS') and not Path(env['GOOGLE_APPLICATION_CREDENTIALS']).expanduser().is_file():

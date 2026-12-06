@@ -32,20 +32,19 @@ def _server_params(manifest_name):
 async def _run_one(manifest_name):
     print(f"=== {manifest_name} ===")
     params = _server_params(manifest_name)
-    async with stdio_client(params) as (read, write):
-        async with ClientSession(read, write) as session:
-            await session.initialize()
+    async with stdio_client(params) as (read, write), ClientSession(read, write) as session:
+        await session.initialize()
 
-            tools = (await session.list_tools()).tools
-            names = sorted(tool.name for tool in tools)
-            print(f"list_tools：{len(names)} 個工具：{', '.join(names)}")
+        tools = (await session.list_tools()).tools
+        names = sorted(tool.name for tool in tools)
+        print(f"list_tools：{len(names)} 個工具：{', '.join(names)}")
 
-            result = await session.call_tool("weekly_report", {"format": "markdown"})
-            if result.isError:
-                raise RuntimeError(f"weekly_report 呼叫失敗：{result.content}")
-            markdown = result.structuredContent["result"]
-            print('weekly_report(format="markdown") 前 15 行：')
-            print("\n".join(markdown.splitlines()[:15]))
+        result = await session.call_tool("weekly_report", {"format": "markdown"})
+        if result.isError:
+            raise RuntimeError(f"weekly_report 呼叫失敗：{result.content}")
+        markdown = result.structuredContent["result"]
+        print('weekly_report(format="markdown") 前 15 行：')
+        print("\n".join(markdown.splitlines()[:15]))
     print()
 
 

@@ -77,7 +77,7 @@ def test_authorization_code_claim_is_atomic_and_survives_restart(tmp_path):
 def test_window_storage_is_bounded_and_does_not_store_raw_identity(tmp_path):
     filename = tmp_path / "state.db"
     for day in range(10):
-        store = sqlite_store(filename, clock=lambda: NOW + day * 86400)
+        store = sqlite_store(filename, clock=lambda day=day: NOW + day * 86400)
         store.admit("private-google-subject", per_minute=2, per_day=3, daily_total=4)
     with sqlite3.connect(filename) as connection:
         rows = connection.execute("SELECT id, body FROM documents").fetchall()

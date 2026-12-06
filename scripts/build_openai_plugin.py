@@ -32,9 +32,8 @@ def check(manifest, version):
     interface = manifest["extensions"]["com.openai"]["interface"]
     if len(interface["displayName"]) > 30:
         problems.append("displayName 超過 30 字")
-    for key in ("websiteURL", "privacyPolicyURL", "termsOfServiceURL"):
-        if not interface[key].startswith("https://"):
-            problems.append(f"{key} 必須是 HTTPS")
+    problems.extend(f"{key} 必須是 HTTPS" for key in ("websiteURL", "privacyPolicyURL", "termsOfServiceURL")
+                    if not interface[key].startswith("https://"))
     return problems
 
 

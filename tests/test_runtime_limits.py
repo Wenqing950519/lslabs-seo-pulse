@@ -52,7 +52,7 @@ async def test_caller_reaches_the_tool_thread(monkeypatch, runtime):
 async def test_per_caller_rate_limit(monkeypatch):
     rt = ToolRuntime(per_minute=2)
     monkeypatch.setattr(server, "RUNTIME", rt)
-    monkeypatch.setattr(server, "get_connectors", lambda *a, **k: (Mock(list_sites=lambda: []), Mock()))
+    monkeypatch.setattr(server, "get_connectors", lambda *a, **k: (Mock(list_sites=list), Mock()))
     with acting_for(Caller("sub-a", "rt", "a@example.com")):
         await server.mcp.call_tool("list_sites", {})
         await server.mcp.call_tool("list_sites", {})
@@ -65,7 +65,7 @@ async def test_per_caller_rate_limit(monkeypatch):
 async def test_process_daily_cap(monkeypatch):
     rt = ToolRuntime(daily_total=1)
     monkeypatch.setattr(server, "RUNTIME", rt)
-    monkeypatch.setattr(server, "get_connectors", lambda *a, **k: (Mock(list_sites=lambda: []), Mock()))
+    monkeypatch.setattr(server, "get_connectors", lambda *a, **k: (Mock(list_sites=list), Mock()))
     with acting_for(Caller("sub-a", "rt", "a@example.com")):
         await server.mcp.call_tool("list_sites", {})
         with pytest.raises(Exception, match="今日"):

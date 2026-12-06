@@ -112,14 +112,14 @@ def diff_contracts(expected, actual):
         )
     exp = {t["name"]: t for t in expected.get("tools", [])}
     act = {t["name"]: t for t in actual.get("tools", [])}
-    for name in sorted(exp.keys() - act.keys()):
-        lines.append(f"工具被移除 / tool removed: {name}")
-    for name in sorted(act.keys() - exp.keys()):
-        lines.append(f"工具新增 / tool added: {name}")
+    lines.extend(f"工具被移除 / tool removed: {name}" for name in sorted(exp.keys() - act.keys()))
+    lines.extend(f"工具新增 / tool added: {name}" for name in sorted(act.keys() - exp.keys()))
     for name in sorted(exp.keys() & act.keys()):
-        for field in ("description", "input_schema", "title", "annotations"):
-            if exp[name].get(field) != act[name].get(field):
-                lines.append(f"工具 {name} 的 {field} 不同 / tool {name}: {field} differs")
+        lines.extend(
+            f"工具 {name} 的 {field} 不同 / tool {name}: {field} differs"
+            for field in ("description", "input_schema", "title", "annotations")
+            if exp[name].get(field) != act[name].get(field)
+        )
         if exp[name].get("sha256") != act[name].get("sha256"):
             lines.append(f"工具 {name} 的 sha256 不同 / tool {name}: sha256 differs")
     if expected.get("fingerprint") != actual.get("fingerprint"):
