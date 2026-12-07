@@ -26,7 +26,13 @@ from seo_pulse_mcp.runtime import ToolRuntime
 REPORT = {"end_date": "2026-10-11", "site_url": "sc-domain:example.com", "property_id": "123456789"}
 WORKFLOWS = ("cold_weekly", "three_retries", "cached_weekly", "select_then_check", "empty_weekly")
 DELAYS = {"query": 0.015, "report_with_metadata": 0.015, "list_sites": 0.015, "list_properties": 0.015}
-REPORT_DIGEST = "488b2371c9d856abd73a6ff36260987a14c15f71d548492d29c28b9c370de322"
+# Five findings in this fixture have a traffic impact of 42. Windows and Linux
+# libm differ by one ULP in their unweighted score. Both digests are from the
+# unmodified base report. Select by the local math result and compare every byte.
+REPORT_DIGEST = {
+    2.633468455579586: "488b2371c9d856abd73a6ff36260987a14c15f71d548492d29c28b9c370de322",
+    2.6334684555795866: "78f6fef9f0a189a68e1879b8d8ab3cb649417b2d44f97800df4247f211ca9a96",
+}.get(1 + math.log10(1 + 42))
 REPORT_CALLS = {"query": 4, "report_with_metadata": 2}
 EXPECTED = {
     "cold_weekly": (REPORT_DIGEST, REPORT_CALLS),
@@ -128,7 +134,8 @@ def main():
         for name, (digest, calls) in EXPECTED.items():
             result = report["workloads"][name]
             if result["sha256"] != digest or result["calls"] != calls:
-                sys.exit(f"{name}: changed MCP response or number of source reads")
+                sys.exit(f"{name}: expected digest {digest} and reads {calls}, "
+                         f"got {result['sha256']} and {result['calls']}")
 
 
 if __name__ == "__main__":
