@@ -26,9 +26,7 @@ def snapshot(g=None,a=None):
                               data_quality={'ga4_evaluable': True, 'time_zone': 'Asia/Taipei'}))
 
 
-def case(rule):
-    old=snapshot([row()], [ga()]); now=deepcopy(old)
-    now['baseline']=deepcopy(old)
+def _gsc_case(rule, now, old):
     if rule=='A1': now['gsc'][0]['clicks']=21
     if rule=='A2': now['gsc'][0]['impressions']=140
     if rule=='A3': now['gsc'][0]['clicks']=15
@@ -38,11 +36,21 @@ def case(rule):
     if rule=='A7': now['gsc']=[]
     if rule=='A8': old['gsc']=[]; now['baseline']['gsc']=[]
     if rule=='A9': now['gsc'][0]['page']='http://www.example.com/'
+    if rule=='A14': now['gsc']=[row(date='2026-10-01'),row(date='2026-10-03')]
+
+
+def _ga4_case(rule, now, old):
     if rule=='A10': now['ga4'][0]['sessions']=28
     if rule=='A11': now['ga4'][0]['keyEvents']=6
     if rule=='A12': old['ga4']=[ga(10,source='chatgpt.com')]; now['ga4']=[ga(15,source='chatgpt.com')]
     if rule=='A13': now['ga4'][0]['sessions']=46;now['cross_source_comparable']=True
-    if rule=='A14': now['gsc']=[row(date='2026-10-01'),row(date='2026-10-03')]
+
+
+def case(rule):
+    old=snapshot([row()], [ga()]); now=deepcopy(old)
+    now['baseline']=deepcopy(old)
+    _gsc_case(rule, now, old)
+    _ga4_case(rule, now, old)
     sync_controls(now);sync_controls(old);sync_controls(now['baseline'])
     return now,old
 
