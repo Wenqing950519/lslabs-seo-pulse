@@ -58,7 +58,7 @@ max-statements = 50
 "seo_pulse_mcp/connectors/credentials.py" = ["ARG002"]
 # 既有結構性項目，只能減少。改到這些檔案裡超標的函式時順手拆小，再刪掉對應的規則代碼。
 # server.py 的三筆是 MCP 工具的參數個數，屬於對外契約，不改契約就不會減少。
-"seo_pulse_mcp/auth.py" = ["PLR0911", "PLR0913"]
+"seo_pulse_mcp/auth.py" = ["PLR0913"]
 "seo_pulse_mcp/checkup.py" = ["PLR0913"]
 "seo_pulse_mcp/report.py" = ["PLR0912", "PLR0913", "PLR0915"]
 "seo_pulse_mcp/runtime.py" = ["PLR0913"]

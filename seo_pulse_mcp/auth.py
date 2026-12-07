@@ -265,6 +265,18 @@ class StatelessOAuthProvider:
             return None
         return claims
 
+    def _access_refusal(self, tokens, email, subject):
+        """The page for an account outside the invite list or without both read scopes, else None."""
+        if not self.access_policy.allows(email):
+            _signed("not_invited", "WARNING", subject)
+            return _page(403, "尚未開放這個帳號",
+                         f"SEO Pulse 雲端版目前採邀請制，{email} 不在試點名單。申請試用請寫信並附上要授權的 Google 帳號。")
+        if not set(READ_SCOPES) <= set(tokens.get("scope", "").split()):
+            _signed("missing_scope", "WARNING", subject)
+            return _page(400, "缺少必要權限",
+                         "請在 Google 授權畫面同時勾選 Search Console 與 Google Analytics 的唯讀權限，再回到 AI App 重新連線。")
+        return None
+
     async def google_callback(self, request):
         query = request.query_params
         state = self.codec.unseal("state", query.get("state", ""), STATE_TTL)
@@ -282,14 +294,9 @@ class StatelessOAuthProvider:
             return _page(502, "Google 登入失敗", "無法向 Google 完成登入，請稍後重試。")
         email = claims.get("email", "").lower()
         subject = claims["sub"]
-        if not self.access_policy.allows(email):
-            _signed("not_invited", "WARNING", subject)
-            return _page(403, "尚未開放這個帳號",
-                         f"SEO Pulse 雲端版目前採邀請制，{email} 不在試點名單。申請試用請寫信並附上要授權的 Google 帳號。")
-        if not set(READ_SCOPES) <= set(tokens.get("scope", "").split()):
-            _signed("missing_scope", "WARNING", subject)
-            return _page(400, "缺少必要權限",
-                         "請在 Google 授權畫面同時勾選 Search Console 與 Google Analytics 的唯讀權限，再回到 AI App 重新連線。")
+        refusal = self._access_refusal(tokens, email, subject)
+        if refusal is not None:
+            return refusal
         refresh_token = tokens.get("refresh_token")
         if not refresh_token:
             _signed("no_refresh_token", "ERROR", subject)
@@ -312,8 +319,10 @@ class StatelessOAuthProvider:
             code_challenge=data["cc"], redirect_uri=data["ru"], redirect_uri_provided_explicitly=data["rue"],
             resource=data["aud"], subject=data["sub"], google_refresh_token=data["grt"], email=data.get("em"))
 
-    def _issue(self, client_id, subject, refresh_token, scopes, resource, email):
-        claims = {"cid": client_id, "sub": subject, "grt": refresh_token, "sc": scopes, "aud": resource, "em": email}
+    def _issue(self, client_id, grant, scopes):
+        """Access and refresh tokens for `grant` (an authorization code or a refresh token)."""
+        claims = {"cid": client_id, "sub": grant.subject, "grt": grant.google_refresh_token, "sc": scopes,
+                  "aud": grant.resource, "em": grant.email}
         return OAuthToken(access_token=self.codec.seal("at", claims), token_type="Bearer", expires_in=ACCESS_TTL,
                           scope=" ".join(scopes), refresh_token=self.codec.seal("rt", claims))
 
@@ -325,8 +334,7 @@ class StatelessOAuthProvider:
             raise TokenError("invalid_grant", "使用量驗證服務暫時無法使用，請稍後重新登入。") from None
         if not claimed:
             raise TokenError("invalid_grant", "authorization code already used")
-        return self._issue(client.client_id, authorization_code.subject, authorization_code.google_refresh_token,
-                           authorization_code.scopes, authorization_code.resource, authorization_code.email)
+        return self._issue(client.client_id, authorization_code, authorization_code.scopes)
 
     async def load_refresh_token(self, client, refresh_token):
         data = self.codec.unseal("rt", refresh_token, REFRESH_TTL)
@@ -337,8 +345,7 @@ class StatelessOAuthProvider:
                                   google_refresh_token=data["grt"], email=data.get("em"))
 
     async def exchange_refresh_token(self, client, refresh_token, scopes):
-        return self._issue(client.client_id, refresh_token.subject, refresh_token.google_refresh_token,
-                           scopes, refresh_token.resource, refresh_token.email)
+        return self._issue(client.client_id, refresh_token, scopes)
 
     async def load_access_token(self, token):
         data = self.codec.unseal("at", token, ACCESS_TTL)
