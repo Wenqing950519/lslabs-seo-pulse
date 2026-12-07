@@ -6,9 +6,9 @@
     "ARG002": 2,
     "BLE001": 2,
     "PLR0911": 1,
-    "PLR0912": 3,
+    "PLR0912": 2,
     "PLR0913": 9,
-    "PLR0915": 2
+    "PLR0915": 1
   },
   "exemptions": {
     "ruff-exclude": 0,
