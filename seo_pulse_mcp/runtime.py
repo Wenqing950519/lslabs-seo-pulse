@@ -22,6 +22,8 @@ from .admission import AdmissionUnavailable, LimitExceeded, state_call
 from .caller import acting_for
 
 LOCAL_SUBJECT = "local"
+# The key of the shared-store availability read among the reads under way in one event loop.
+_AVAILABILITY = object()
 
 
 class _PendingRead:
@@ -72,8 +74,7 @@ class ToolRuntime:
 
     def _cache_key(self, caller, name, arguments):
         grant = None if caller is None else (
-            caller.subject, hashlib.sha256(caller.google_refresh_token.encode()).digest(),
-            getattr(caller, "review_workspace", False))
+            caller.subject, hashlib.sha256(caller.google_refresh_token.encode()).digest())
         return grant, name, json.dumps(arguments, sort_keys=True, ensure_ascii=False, default=str)
 
     def _cached(self, key):
@@ -91,41 +92,73 @@ class ToolRuntime:
             while len(self._cache) > self.cache_entries:
                 self._cache.popitem(last=False)
 
+    def _flights(self):
+        # RunVar scopes the reads under way, and their notifications, to their own event loop.
+        flights = self._pending.get(None)
+        if flights is None:
+            flights = {}
+            self._pending.set(flights)
+        return flights
+
+    @staticmethod
+    async def _lead(flights, key, execute):
+        """Run `execute` as the one read of `key` under way; its followers get the result or the error.
+
+        The caller must not await between finding no read of `key` and calling this.
+        """
+        flight = flights[key] = _PendingRead()
+        try:
+            result = await execute()
+            flight.result.set_result(result)
+            return result
+        except Exception as exc:
+            flight.result.set_exception(exc)
+            raise
+        finally:
+            del flights[key]
+            flight.ready.set()
+
+    async def _store_available(self):
+        """Check the shared store; callers that arrive together are answered by one read of it.
+
+        Followers of a read wake at the same moment. A read each would exceed the store's
+        worker limit and refuse some of them although the store is up.
+        """
+        flights = self._flights()
+        while True:
+            flight = flights.get(_AVAILABILITY)
+            if flight is None:
+                return await self._lead(flights, _AVAILABILITY, lambda: state_call(self.shared_store.check_available))
+            await flight.ready.wait()
+            if flight.result.done():
+                return flight.result.result()
+            # The owner was cancelled before getting an answer. Elect a new owner.
+
     async def _reuse(self, caller, result, joined):
         if caller is not None and self.shared_store is not None:
-            await state_call(self.shared_store.check_available)
+            await self._store_available()
         return result, "cached", joined
 
     async def _cached_call(self, key, caller, execute):
-        # RunVar scopes notifications to their own event loop. No await occurs
-        # between inspecting a pending read and claiming leadership.
-        pending = self._pending.get(None)
-        if pending is None:
-            pending = {}
-            self._pending.set(pending)
+        flights = self._flights()
         while True:
             hit, result = self._cached(key)
             if hit:
                 return await self._reuse(caller, result, False)
-            flight = pending.get(key)
+            flight = flights.get(key)
             if flight is None:
                 break
             await flight.ready.wait()
             if flight.result.done():
                 return await self._reuse(caller, flight.result.result(), True)
             # The owner was cancelled before getting a result. Elect a new owner.
-        flight = pending[key] = _PendingRead()
-        try:
+
+        async def read():
             result = await execute()
             self._store(key, result)
-            flight.result.set_result(result)
-            return result, "ok", False
-        except Exception as exc:
-            flight.result.set_exception(exc)
-            raise
-        finally:
-            del pending[key]
-            flight.ready.set()
+            return result
+
+        return await self._lead(flights, key, read), "ok", False
 
     async def _execute(self, caller, call, fields):
         limiter = self._limiter.get(None)
