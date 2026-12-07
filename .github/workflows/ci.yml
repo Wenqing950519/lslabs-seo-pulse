@@ -32,3 +32,4 @@ jobs:
       - run: uv run --no-sync python scripts/smell_gate.py --base origin/master
       - run: uv run --no-sync python scripts/generate_tool_contract.py --check
       - run: uv run --no-sync python -m pytest -q
+      - run: uv run --no-sync python -m scripts.benchmark_tools --repeats 5 --verify

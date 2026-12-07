@@ -184,6 +184,10 @@ gcloud logging read 'resource.labels.service_name="seo-pulse" AND jsonPayload.ev
 
 ## 8. 警示門檻建議
 
+同一版服務可用 `tool_call` 的 `tool`、`outcome` 和 `duration_ms` 依工具計算 P95。`outcome="cached"` 且 `joined=true` 表示請求等到相同授權的在途讀取完成。只有這一請求獲得結果時才記錄命中。在途合併與完成結果快取均受既有快取設定控制；不同實例各自計算。分開追蹤首次週報、重用、限額及錯誤的數量和耗時，保留失敗分母。這些事件涵蓋後端工具處理；使用者是否讀到週報，仍需要用戶端證據。
+
+維護週報或 MCP runtime 時，在 repo 根執行 `python -m scripts.benchmark_tools --repeats 30 --verify`。CI 核對五種流程的完整 MCP 回應雜湊及兩來源的讀取數。日期控制列涵蓋連續 35 天，週報分別計算本週、上週和四週基線；詳細搜尋資料與 GA4 各期品質旗標依原期間取得。變更指標定義、示範資料或 MCP 格式時，先逐欄解釋差異並經審查後更新雜湊。延遲與轉換改善須用同版、同觀察窗的真實資料另行驗證。
+
 | 等級 | 條件 | 可能原因 |
 |---|---|---|
 | 緊急 | 健康檢查連續 2 次失敗 | 服務掛掉、網域或憑證失效 |
