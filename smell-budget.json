@@ -5,11 +5,7 @@
   "suppressions": {
     "ARG002": 2,
     "BLE001": 2,
-    "C901": 1,
-    "PLR0911": 1,
-    "PLR0912": 4,
-    "PLR0913": 10,
-    "PLR0915": 3
+    "PLR0913": 7
   },
   "exemptions": {
     "ruff-exclude": 0,
