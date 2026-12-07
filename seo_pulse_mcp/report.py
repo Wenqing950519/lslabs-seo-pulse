@@ -2,6 +2,8 @@
 
 Raw GSC/GA4 rows never leave the server; the AI receives totals, movers and ranked findings.
 """
+from concurrent.futures import ThreadPoolExecutor
+from contextvars import copy_context
 from dataclasses import replace
 from datetime import date, timedelta
 
@@ -90,6 +92,42 @@ def read_ga4_report(connector, start, end, settings, production_hosts=None):
     return rows, quality
 
 
+def _property_controls(gsc, baseline_start, previous_start, current_start, end):
+    """A date-only property response has at most 35 rows; keep missing dates missing."""
+    rows = gsc.query(baseline_start.isoformat(), end.isoformat(), ["date"])
+    boundary = current_start.isoformat()
+    baseline = [row for row in rows if row["date"] < boundary]
+    this_week = [row for row in rows if row["date"] >= boundary]
+    last_start = previous_start.isoformat()
+    return this_week, [row for row in baseline if row["date"] >= last_start], baseline
+
+
+def _weekly_sources(connectors, periods, settings, production_hosts):
+    gsc, ga4 = connectors
+    current, previous, baseline = periods
+
+    def iso(window):
+        return window[0].isoformat(), window[1].isoformat()
+
+    # Check GSC access first. Each connector is used on just one thread, with
+    # the same caller context and at most two source reads per active report.
+    now = gsc.query(*iso(current), GSC_DAILY)
+    with ThreadPoolExecutor(max_workers=1) as worker:
+        def analytics(window):
+            return worker.submit(copy_context().run, read_ga4_report, ga4, *iso(window), settings, production_hosts)
+
+        # Finish each pair before starting another. A source failure leaves
+        # only its already-issued partner to settle.
+        ga4_now = analytics(current)
+        old = gsc.query(*iso(previous), GSC_DAILY)
+        ga4_current = ga4_now.result()
+        ga4_old = analytics(previous)
+        controls = _property_controls(gsc, baseline[0], previous[0], current[0], current[1])
+        ga4_previous = ga4_old.result()
+    baseline_rows = gsc.query(*iso(baseline), ["query", "page"])
+    return now, old, controls, baseline_rows, (ga4_current, ga4_previous)
+
+
 def build_weekly_report(gsc, ga4, settings, end_date=None, top_n=20, now=None, rules=None,
                         production_hosts=None):
     # Anomaly detection also filters GA4 rows. Use the same request-local settings
@@ -103,15 +141,10 @@ def build_weekly_report(gsc, ga4, settings, end_date=None, top_n=20, now=None, r
     previous = (end - timedelta(days=13), end - timedelta(days=7))
     baseline_window = (end - timedelta(days=7 * BASELINE_WEEKS + 6), end - timedelta(days=7))
 
-    iso = lambda window: (window[0].isoformat(), window[1].isoformat())
-    gsc_now = gsc.query(*iso(current), GSC_DAILY)
-    gsc_old = gsc.query(*iso(previous), GSC_DAILY)
-    # Property controls include anonymized/omitted-query traffic; diagnostics do not.
-    site_now = gsc.query(*iso(current), ["date"])
-    site_old = gsc.query(*iso(previous), ["date"])
+    gsc_now, gsc_old, controls, baseline_rows, ga4_pair = _weekly_sources(
+        (gsc, ga4), (current, previous, baseline_window), settings, production_hosts)
+    site_now, site_old, baseline_site = controls
     # Baseline is a weekly average of the four weeks before the current one, never their sum.
-    baseline_rows = gsc.query(*iso(baseline_window), ["query", "page"])
-    baseline_site = gsc.query(*iso(baseline_window), ["date"])
     baseline_days = {r["date"] for r in baseline_site}
     baseline = None
     if baseline_site or baseline_rows:
@@ -120,8 +153,7 @@ def build_weekly_report(gsc, ga4, settings, end_date=None, top_n=20, now=None, r
         baseline = {"gsc": average(baseline_rows), "gsc_site": average(baseline_site)}
 
     # Measure data quality on raw rows before anomaly detection rechecks hosts.
-    ga_now, quality_now = read_ga4_report(ga4, *iso(current), settings, production_hosts)
-    ga_old, quality_old = read_ga4_report(ga4, *iso(previous), settings, production_hosts)
+    (ga_now, quality_now), (ga_old, quality_old) = ga4_pair
     same_ga4_timezone = bool(quality_now["time_zone"]) and quality_now["time_zone"] == quality_old["time_zone"]
     ga4_evaluable = (quality_now["ga4_evaluable"] and quality_old["ga4_evaluable"]
                      and same_ga4_timezone and bool(ga_now) and bool(ga_old))
