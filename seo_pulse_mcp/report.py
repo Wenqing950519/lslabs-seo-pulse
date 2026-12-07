@@ -90,6 +90,45 @@ def read_ga4_report(connector, start, end, settings, production_hosts=None):
     return rows, quality
 
 
+def _gsc_gaps(baseline, baseline_days, controls, details):
+    """Rules the Search Console reads cannot support, and warnings about days without control rows."""
+    site_now, site_old, baseline_site = controls
+    gsc_now, gsc_old = details
+    not_evaluated, warnings = [], []
+    if baseline is None:
+        not_evaluated.append({"rules": "A1/A2/A8", "reason": "前四週沒有 GSC 資料，無法比較 baseline。"})
+    elif len(baseline_days) < 7 * BASELINE_WEEKS:
+        warnings.append(f"baseline 只有 {len(baseline_days)}/{7 * BASELINE_WEEKS} 天回傳控制列；無列日期可能無曝光或資料未取得，不能斷定缺漏。")
+    current_days = {r["date"] for r in site_now}
+    if site_now and len(current_days) < 7:
+        warnings.append(f"本週 GSC 只有 {len(current_days)}/7 天回傳控制列；無列日期可能無曝光或資料未取得，請確認後再下結論。")
+    if not site_now or not site_old or not baseline_site:
+        not_evaluated.append({"rules": "A1/A2", "reason": "本週、上週或 baseline 缺少全站控制資料；不以明細或零值代替。"})
+    if not gsc_now:
+        not_evaluated.append({"rules": "A3-A6/A8/A9", "reason": "本週沒有回傳 GSC 診斷明細，不代表全站零流量。"})
+    if not gsc_old:
+        not_evaluated.append({"rules": "A3/A4/A7", "reason": "上週沒有回傳 GSC 診斷明細，無法建立頁面／查詢的跨期比較。"})
+    if not site_now:
+        not_evaluated.append({"rules": "A14（GSC）", "reason": "本週沒有 GSC 控制列，無法辨識日期觀測中斷。"})
+    return not_evaluated, warnings
+
+
+def _ga4_gaps(not_evaluated, warnings, rows, qualities, comparability):
+    """Append the rules the GA4 reads cannot support, the A13 note and the GA4 quality warnings."""
+    ga_now, ga_old = rows
+    quality_now, quality_old = qualities
+    same_ga4_timezone, ga4_evaluable = comparability
+    if not ga4_evaluable or not ga_now or not ga_old:
+        not_evaluated.append({"rules": "A10-A12/A14（GA4）", "reason": "GA4 品質資訊不足、受限制、兩期時區不可比較或任一期沒有正式網域列；不推定零值跌幅或追蹤故障。"})
+    not_evaluated.append({"rules": "A13", "reason": "尚未核對 GSC 屬性與 GA4 主機範圍、來源時區；clicks 與 sessions 不能直接對帳。"})
+    for label, quality in (("本週", quality_now), ("上週", quality_old)):
+        warnings.extend(f"{label}：{warning}" for warning in quality["ga4_warnings"])
+    if not same_ga4_timezone:
+        warnings.append("GA4 兩期時區不同或未知，停止週對週比較。")
+    if not ga4_evaluable:
+        warnings.append("GA4 表格只列 API 回傳的觀測值，完整度或兩期可比性未確認，變化百分比不予計算。")
+
+
 def build_weekly_report(gsc, ga4, settings, end_date=None, top_n=20, now=None, rules=None,
                         production_hosts=None):
     # Anomaly detection also filters GA4 rows. Use the same request-local settings
@@ -134,31 +173,10 @@ def build_weekly_report(gsc, ga4, settings, end_date=None, top_n=20, now=None, r
     for item in findings:
         item.pop("data_quality", None)
 
-    not_evaluated, warnings = [], []
-    if baseline is None:
-        not_evaluated.append({"rules": "A1/A2/A8", "reason": "前四週沒有 GSC 資料，無法比較 baseline。"})
-    elif len(baseline_days) < 7 * BASELINE_WEEKS:
-        warnings.append(f"baseline 只有 {len(baseline_days)}/{7 * BASELINE_WEEKS} 天回傳控制列；無列日期可能無曝光或資料未取得，不能斷定缺漏。")
-    current_days = {r["date"] for r in site_now}
-    if site_now and len(current_days) < 7:
-        warnings.append(f"本週 GSC 只有 {len(current_days)}/7 天回傳控制列；無列日期可能無曝光或資料未取得，請確認後再下結論。")
-    if not site_now or not site_old or not baseline_site:
-        not_evaluated.append({"rules": "A1/A2", "reason": "本週、上週或 baseline 缺少全站控制資料；不以明細或零值代替。"})
-    if not gsc_now:
-        not_evaluated.append({"rules": "A3-A6/A8/A9", "reason": "本週沒有回傳 GSC 診斷明細，不代表全站零流量。"})
-    if not gsc_old:
-        not_evaluated.append({"rules": "A3/A4/A7", "reason": "上週沒有回傳 GSC 診斷明細，無法建立頁面／查詢的跨期比較。"})
-    if not site_now:
-        not_evaluated.append({"rules": "A14（GSC）", "reason": "本週沒有 GSC 控制列，無法辨識日期觀測中斷。"})
-    if not ga4_evaluable or not ga_now or not ga_old:
-        not_evaluated.append({"rules": "A10-A12/A14（GA4）", "reason": "GA4 品質資訊不足、受限制、兩期時區不可比較或任一期沒有正式網域列；不推定零值跌幅或追蹤故障。"})
-    not_evaluated.append({"rules": "A13", "reason": "尚未核對 GSC 屬性與 GA4 主機範圍、來源時區；clicks 與 sessions 不能直接對帳。"})
-    for label, quality in (("本週", quality_now), ("上週", quality_old)):
-        warnings.extend(f"{label}：{warning}" for warning in quality["ga4_warnings"])
-    if not same_ga4_timezone:
-        warnings.append("GA4 兩期時區不同或未知，停止週對週比較。")
-    if not ga4_evaluable:
-        warnings.append("GA4 表格只列 API 回傳的觀測值，完整度或兩期可比性未確認，變化百分比不予計算。")
+    not_evaluated, warnings = _gsc_gaps(baseline, baseline_days, (site_now, site_old, baseline_site),
+                                        (gsc_now, gsc_old))
+    _ga4_gaps(not_evaluated, warnings, (ga_now, ga_old), (quality_now, quality_old),
+              (same_ga4_timezone, ga4_evaluable))
     warnings.append("GSC 頁面／查詢為 API 回傳的診斷明細，可能省略匿名或其他列；不能加總為全站、推定未回傳項目為零或計算可信覆蓋率。")
     if quality_now["pollution_warning"]:
         warnings.append(f"資料污染警告：本週 GA4 有 {quality_now['pollution_ratio']:.0%} sessions 來自非正式網域。")

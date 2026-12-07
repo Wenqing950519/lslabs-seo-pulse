@@ -60,6 +60,6 @@ max-statements = 50
 # server.py 的三筆是 MCP 工具的參數個數，屬於對外契約，不改契約就不會減少。
 "seo_pulse_mcp/auth.py" = ["PLR0913"]
 "seo_pulse_mcp/checkup.py" = ["PLR0913"]
-"seo_pulse_mcp/report.py" = ["PLR0912", "PLR0913", "PLR0915"]
+"seo_pulse_mcp/report.py" = ["PLR0913"]
 "seo_pulse_mcp/runtime.py" = ["PLR0913"]
 "seo_pulse_mcp/server.py" = ["PLR0913"]
