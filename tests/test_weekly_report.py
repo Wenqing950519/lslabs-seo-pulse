@@ -29,8 +29,8 @@ class FakeGA4:
         return [dict(r) for r in self.rows if start_date <= r['date'] <= end_date]
 
 
-def gsc_row(day, clicks=10, impressions=100, position=5, query='查詢', page='https://example.com/'):
-    return dict(date=day, query=query, page=page, clicks=clicks, impressions=impressions, position=position)
+def gsc_row(day, clicks=10, impressions=100):
+    return dict(date=day, query='查詢', page='https://example.com/', clicks=clicks, impressions=impressions, position=5)
 
 
 def settings(**env):
