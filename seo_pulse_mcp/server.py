@@ -55,13 +55,16 @@ from .resources import validate_site_url, validate_property_id, resolve_producti
 from .runtime import ToolRuntime
 from .settings import load_settings
 
-INSTRUCTIONS = """使用繁體中文。站主問搜尋點擊、流量來源或詢問成效，優先用 website_checkup 回答該問題。查搜尋先 list_sites 驗證網站，帶 site_url；查流量或重要動作先 list_ga4_properties，帶 property_id 與正式網域。讓人按網站與資源名稱選，已指定的直接用；清單為空說明該來源所需的讀取權限。每次先讀 periods 與資料限制，再用白話說觀察、證據及一個下一步。僅當使用者要完整週報，才選兩個來源並使用 weekly_report。
+INSTRUCTIONS = """使用繁體中文。查搜尋先 list_sites 驗證網站，將 siteUrl 原樣傳入 site_url。查流量或重要動作先 list_ga4_properties，帶 property_id 與正式網域。依網站與資源名稱選，已指定且可讀的直接用，清單為空說明所需的讀取權限。清單項目的 fake 或結果的 fixture 為 true 時，明說是示範資料，後續明細無旗標時仍沿用清單標記。
+比較相鄰兩週各管道的工作階段數，直接呼叫一次 ga4_compare_weeks，依 sessionDefaultChannelGroup 分組加總各期 sessions，核對兩期 data_quality。缺列保留未知，不先做健檢。
+一般單題健檢用 website_checkup，先讀 periods 與資料限制，再說觀察、證據及一個下一步。使用者要週報才選兩個來源並使用 weekly_report。
 
-產生週報一律用 weekly_report(format="markdown")、只換兩段佔位、數字不改：版面只替換「本週摘要」與「下週建議」這兩段以「> 由 AI」開頭的引言文字，其餘標題、表格、資料品質與頁尾原樣保留，表格裡的數字一個都不能改寫或重算。
+完整週報用 weekly_report(format="markdown")、只換兩段佔位、數字不改。核對頁首的本週、上週日期與 GSC 表的「前四週平均」，不用再查一次。只替換「本週摘要」與「下週建議」以「> 由 AI」開頭的引言，其餘標題、表格、資料品質與頁尾原樣保留。
+只需結構化週報或基準期起訖時，直接用 weekly_report(format="json")，核對 periods.current、periods.previous、periods.baseline。
 
 指定網站與資源：GSC 工具（gsc_query、gsc_compare_weeks、weekly_report）可傳 site_url（例如 sc-domain:example.com 或 https://example.com/）；GA4 工具（ga4_report、ga4_compare_weeks、weekly_report）可傳 property_id（純數字的 GA4 資源 ID），可用 list_ga4_properties 查詢。本機版沒傳時退回伺服器環境變數；雲端版沒有預設網站，要先 list_sites 與 list_ga4_properties，再明確帶 site_url 與 property_id。
 
-回應的 fixture 為 true 時，回答須明說使用示範資料。網站健檢依 status、scope、metrics 與 limits 判讀；limited 只列觀測值，insufficient_data 說明缺口。重要事件總數不能代替訂單、客戶或詢問量。
+網站健檢依 status、scope、metrics 與 limits 判讀。limited 只列觀測值，insufficient_data 說明缺口。重要事件總數不能代替訂單、客戶或詢問量。
 
 數據口徑以 data_scope 與 data_quality 為準。GSC 全站數字來自獨立控制查詢，不可用 query/page 明細加總取代；未回傳的日期、頁面或查詢不代表零。null、「—」與「無法計算」均不可補成 0 或 -100%。GA4 品質未知、受限制或跨期時區不同時，只能描述觀測值，不可推算週對週變化。not_evaluated 不代表已檢查無異常；週報的 A13 尚未核對跨來源口徑。GSC 日期採美國太平洋時區、GA4 採資源時區，timezone 只用來選預設日期。
 

@@ -49,6 +49,8 @@ def test_zip_contains_manifest_skill_and_icon(tmp_path):
         ]
         skill = archive.read("skills/seo-pulse/SKILL.md").decode()
         assert "references/rules.md" in skill and "references/ctr_benchmarks.json" in skill
+        assert "將 `siteUrl` 原樣傳入 `site_url`" in skill
+        assert "原樣傳入 `property_id`" in skill
         from seo_pulse_mcp.server import INSTRUCTIONS
 
         for onboarding in (skill, INSTRUCTIONS):
