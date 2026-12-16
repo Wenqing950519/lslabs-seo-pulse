@@ -3,15 +3,22 @@ name: seo-pulse-weekly-report
 description: 以本機 SEO Pulse MCP 的 Google Search Console 與 GA4 資料產出繁體中文搜尋流量週報；使用者要週報、要比較本週與上週、要知道搜尋流量哪裡異常時使用。
 ---
 
-使用繁體中文。所有工具都是唯讀，不會修改網站。`fixture` 為 true 的資料是假資料，週報與對話都要明說。
+使用繁體中文。所有工具都是唯讀，不會修改網站。從 `list_sites` 選擇網站時，將 `siteUrl` 原樣傳入 `site_url`。清單項目的 `fake` 或結果的 `fixture` 為 true 時，週報和對話都標明示範資料，後續明細沒有旗標時仍沿用清單標記。
 
 ## 流程
-1. 呼叫 `weekly_report(format="markdown")`。使用者指定週次時傳 `end_date`（該週最後一天，YYYY-MM-DD）。不要自己抓原始 rows，也不要自己算 baseline。
-2. 回傳的 Markdown 就是整份週報。只替換兩段以「> 由 AI」開頭的佔位文字：
+若要比較相鄰兩週各管道的工作階段數，直接呼叫一次 `ga4_compare_weeks(end_date=...)`，不先做健檢。依 `sessionDefaultChannelGroup` 分組加總 `current`、`previous` 各期的 `sessions`，核對兩期 `data_quality`。缺列或缺值保留未知，品質受限只列觀測值。
+
+依需求選一種格式，指定週次時傳 `end_date`（該週最後一天，YYYY-MM-DD）。沿用已選好的網站與資源，不自行重算或為了查日期再抓一份。
+
+- 完整週報用 `weekly_report(format="markdown")`。核對頁首的本週、上週日期與 GSC 表的「前四週平均」。
+- 結構化明細或基準期起訖用 `weekly_report(format="json")`。從 `periods.current`、`periods.previous`、`periods.baseline` 核對三期日期。`findings` 最多列出 `top_n` 筆，總數看 `findings_total`。
+
+回傳的 Markdown 就是整份週報，只替換以下兩段以「> 由 AI」開頭的佔位文字。
    - 「本週摘要」：3 句內。先依全站控制數字說點擊與曝光的方向與幅度；無法計算時明說資料不足，再說最重要的一到兩個發現及其資料限制。
    - 「下週建議」：最多 5 條。每條依序寫頁面或查詢、本週／上週／變化%、可能原因、動作、規則 ID；依週報的 P0、P1、P2 排序，一條只對應一個異常。
    其餘標題、表格、資料品質與頁尾原樣保留，數字一個都不能改。
-3. 需要細節再查：`weekly_report()`（JSON）看完整 findings，`gsc_query` 追單一頁面或查詢，`ga4_compare_weeks` 看管道與來源；單次 GA4 查詢用 `ga4_report(include_metadata=True)`，保留品質資訊。
+
+追查單一頁面或查詢才用 `gsc_query`。單次 GA4 查詢用 `ga4_report(include_metadata=True)` 保留品質資訊。
 
 ## 數據口徑
 - GSC 全站數字來自本週、上週與 baseline 各自的無篩選 date-only 控制查詢（byProperty／Web／final）。query／page 是可能不完整的診斷明細，不可加總為全站，也不可計算可信覆蓋率。

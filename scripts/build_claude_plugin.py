@@ -27,7 +27,7 @@ def build(out_dir):
     end = skill.index("需要指定特定網站", start)
     skill = skill[:start] + """## 開始前：雲端唯讀驗證
 本套件連接 SEO Pulse 雲端服務。使用者先完成 Google 授權，並同時同意 Search Console 與 Google Analytics 唯讀權限。若登入頁顯示帳號未開放或缺少權限，照實轉述並請使用者寫信到 me@lslabs.tw；不要求貼上 token 或密碼，也不要改走本機伺服器。
-單題健檢依上一節選擇資料來源。要產生完整週報時，先呼叫 `list_sites` 與 `list_ga4_properties`，用確認過的 `site_url`、`property_id` 與正式網域呼叫 `weekly_report`，並核對 `periods`。
+單題健檢依上一節選擇資料來源。要產生完整週報時，先呼叫 `list_sites` 與 `list_ga4_properties`，確認 `site_url`、`property_id` 與正式網域，再依下方週報流程選擇格式。
 
 """ + skill[end:]
     skill = skill.replace("seo_pulse_mcp/config/ctr_benchmarks.json", "references/ctr_benchmarks.json")
