@@ -65,6 +65,7 @@ INSTRUCTIONS = """使用繁體中文。查搜尋先 list_sites 驗證網站，�
 指定網站與資源：GSC 工具（gsc_query、gsc_compare_weeks、weekly_report）可傳 site_url（例如 sc-domain:example.com 或 https://example.com/）；GA4 工具（ga4_report、ga4_compare_weeks、weekly_report）可傳 property_id（純數字的 GA4 資源 ID），可用 list_ga4_properties 查詢。本機版沒傳時退回伺服器環境變數；雲端版沒有預設網站，要先 list_sites 與 list_ga4_properties，再明確帶 site_url 與 property_id。
 
 網站健檢依 status、scope、metrics 與 limits 判讀。limited 只列觀測值，insufficient_data 說明缺口。重要事件總數不能代替訂單、客戶或詢問量。
+週報與健檢使用內建示範時，省略日期會選樣本最後一天。各來源依 data_scope 的 status 判讀。GSC 任一週控制日期不足時，只列全站觀測值和待查日期。兩週完整但前 28 天不齊時，仍可報週變化，不報四週平均或 A1、A2。
 
 數據口徑以 data_scope 與 data_quality 為準。GSC 全站數字來自獨立控制查詢，不可用 query/page 明細加總取代；未回傳的日期、頁面或查詢不代表零。null、「—」與「無法計算」均不可補成 0 或 -100%。GA4 品質未知、受限制或跨期時區不同時，只能描述觀測值，不可推算週對週變化。not_evaluated 不代表已檢查無異常；週報的 A13 尚未核對跨來源口徑。GSC 日期採美國太平洋時區、GA4 採資源時區，timezone 只用來選預設日期。
 
@@ -304,8 +305,8 @@ def weekly_report(end_date: str | None = None, top_n: int = 20,
     gsc, ga4 = get_connectors(settings, site_url=site_url, property_id=property_id, production_hosts=hosts)
     # Fixture data is always example.com: labelling it with the requested site would mislead.
     ignored = isinstance(gsc, FixtureGSCConnector) and any((site_url, property_id, production_hosts))
-    if ignored:
-        settings, hosts = defaults, None
+    if isinstance(gsc, FixtureGSCConnector) and defaults.connector == "fixture":
+        settings, hosts = load_settings({}), None
     report = build_weekly_report(gsc, ga4, settings, end_date=end_date, top_n=top_n, production_hosts=hosts)
     if ignored:
         report["warnings"].insert(0, FIXTURE_IGNORED)

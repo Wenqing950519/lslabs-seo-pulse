@@ -1,81 +1,69 @@
 # LS-Labs SEO Pulse
 
-**在 AI 對話裡問自己的網站：Google 搜尋帶來的點擊變少了嗎？哪個管道的流量變了？訪客還有完成重要動作嗎？** SEO Pulse 依問題讀取已授權的資料，給你比較期間、數字和一個下一步。
+**全站搜尋點擊從 100 次降到 60 次，週報能寫「下滑 40%」嗎？** 在合成案例 `gap` 裡，本週只回傳 6 天，SEO Pulse 保留 60 次的觀測值，暫緩比較。換成 `loss`，兩週各有 7 天，前四週平均每週 100 次，週報就會列出 40% 跌幅並發出警報。
 
-雲端服務的 `/demo` 提供三種免登入健檢示範與本題 JSON，固定使用 example.com 的合成資料。在已連線的 AI 對話中可以問「幫我看最近哪個管道的流量變了」，或要求完整的繁中週報。`website_checkup` 支援 7／28 天等長比較；搜尋使用 GSC，流量與重要動作使用 GA4。
+SEO Pulse 是可在本機自建的開源唯讀 MCP 伺服器，用 Google Search Console（GSC）和 Google Analytics 4（GA4）做單題健檢與繁中週報。[14 條判讀規則](docs/rules.md)由程式計算，報告會列出哪些結論還缺證據。
 
-SEO Pulse 提供唯讀 MCP 工具與繁中判讀指引。本機版可在 Claude Code、Codex、Cursor 或 Claude Desktop 使用。雲端版供 ChatGPT 等網頁版 AI 使用，目前採邀請制。單題健檢會指出比較期間與資料限制；完整週報另有四週基準、異常規則與熱門頁面。[雲端模式](docs/hosting.md)
+**Clicks fell from 100 to 60. Can you report a 40% drop?** In `gap`, only six days came back. In `loss`, both weeks are complete and the four-week baseline confirms the alert. Run this open-source, read-only MCP server locally for Search Console and GA4. Replay the [synthetic cases](cases/README.md) without a Google account or an AI client.
 
-- **你的資料留在你手上**：
-  - 本機版使用你自己建立的 Google OAuth 憑證，只申請 `webmasters.readonly` 和 `analytics.readonly` 兩個唯讀權限，token 存在你的電腦，不經過我們的伺服器。
-  - 雲端版用 Google 帳號登入，申請相同的兩個唯讀權限，另加 `openid`、`email`。伺服器不在硬碟或資料庫保存任何 Google 授權或報表資料，見[隱私權政策](https://lslabs.tw/seo-pulse/privacy/)。
-- **推理用你自己的 AI**：週報由你已經在用的 AI 撰寫，工具本身不呼叫任何模型 API。
-- **異常判斷看得懂、測得到**：14 條規則（例如點擊驟降、排名掉出前 10、日期觀測中斷）都是確定性計算，附單元測試；資料不足或口徑未確認時，會標示未評估，門檻可以自己覆寫。
-- **小樣本有最低量限制**：每條規則都有最低流量門檻；GA4 會先排除 localhost 和測試網域的流量再計算，缺資料不當成零流量。
+## 離線重跑 · Replay locally
 
-顯示名稱與週報頁尾以 `seo_pulse_mcp/branding.py` 為準；頁尾連到產品頁 [lslabs.tw/seo-pulse](https://lslabs.tw/seo-pulse/)。
+使用 Python 3.10 以上版本，在含有 `pyproject.toml` 和 `cases/` 的專案根目錄執行。初次安裝需要下載相依套件，之後可離線重跑。若已在安裝好專案的 Python 環境，只要執行 `python -m cases`。
 
-## 安裝
+From the repository root, use Python 3.10+ and the commands for your platform. Once installed, the cases run offline.
 
-### 方式一：Plugin（Claude Code）
-
-只需先安裝 [uv](https://docs.astral.sh/uv/)：macOS／Linux 執行 `curl -LsSf https://astral.sh/uv/install.sh | sh`，Windows 執行 `winget install astral-sh.uv`。Python 與套件由 uv 依 `uv.lock` 建在 plugin 自己的隔離環境，不碰你系統的 Python，也不用手動 pip install。
-
-```bash
-claude plugin marketplace add Wenqing950519/lslabs-seo-pulse
-claude plugin install seo-pulse@lslabs-seo-pulse
-```
-
-也可以先 clone 再用本機路徑：`claude plugin marketplace add /absolute/path/to/lslabs-seo-pulse`。第一次啟動會下載依賴，約需數十秒。Windows、macOS、Linux 走同一套設定，Windows 11 已實測連線成功。
-
-另附 Codex（`.codex-plugin/plugin.json`）與 Cursor（`.cursor-plugin/plugin.json`）manifest，啟動方式相同。
-
-### 方式二：pip install（備援）
-
-照下方「安裝與測試」的 venv／pip 步驟安裝，再依「掛載到 Claude」的 Claude Desktop MCP JSON 或 `claude mcp add` 設定。
-
-## 版本與更新
-
-不自動更新；工具描述有任何改變都會換新版本號，指紋見 tool-contract.json。
-
-- 不會自動下載任何東西。要確認是否有新版，請開啟 GitHub master 上的 [`tool-contract.json`](https://github.com/Wenqing950519/lslabs-seo-pulse/blob/master/tool-contract.json)，比對 `version` 與 `fingerprint` 和你本機的副本。
-- 若不同，先看變更紀錄，再手動更新：從本機資料夾安裝的不用重裝，`git pull` 後重新開啟 session 即生效；從 GitHub 加入 marketplace 的，要先執行 `claude plugin marketplace update lslabs-seo-pulse`，再執行 `claude plugin update seo-pulse@lslabs-seo-pulse`。
-- 升級 `mcp` 或 `pydantic` 之後，若 `tool-contract.json` 的指紋改變，也算一次版本變更，要換新版本號。
-- `.venv/bin/python scripts/generate_tool_contract.py --check` 可驗證本機伺服器是否與自己的合約一致。
-
-## 安裝與測試
-
-macOS／Linux：
+**macOS / Linux**
 
 ```bash
 python3 -m venv .venv
-.venv/bin/python -m pip install -e '.[test,google]'
-.venv/bin/python -m pytest -q
+.venv/bin/python -m pip install -e .
+.venv/bin/python -m cases
 ```
 
-Windows（PowerShell）：
+**Windows PowerShell**
 
 ```powershell
 py -m venv .venv
-.venv\Scripts\python.exe -m pip install -e ".[test,google]"
-.venv\Scripts\python.exe -m pytest -q
+.\.venv\Scripts\python.exe -m pip install -e .
+.\.venv\Scripts\python.exe -m cases
 ```
 
-只用假資料試用時可改裝 `.[test]`；Google 相關測試會自動跳過。Windows 會一併安裝 `tzdata`，讓 `Asia/Taipei` 等時區可用。
+預期看到 8 筆 `PASS`。其中 7 題會執行健檢與週報，另 1 題用合成數字驗算 Google AI 點擊占比。想先測自己的 AI，可單獨提供[題目](cases/questions.json)，再對照[解答](cases/answers.json)。
 
-使用官方 `mcp` Python SDK FastMCP，以 stdio 啟動：`python -m seo_pulse_mcp.server`。
+執行 `python -m cases --html weekly-quiz.html` 可產生四題中英雙語互動範例，用瀏覽器在本機開啟。Run the same command to generate a standalone bilingual quiz.
 
-### 壞味道守門
+[查看案例與預期結果](cases/README.md) · [連接本機 MCP](#連接本機-mcp) · [使用自己的網站](#使用自己的網站)
 
-`pytest` 會一併執行 `ruff check --ignore-noqa .` 與 `scripts/smell_gate.py`（寫在 `tests/test_smell_gate.py`），CI 也會跑，沒過就不能交付。它檢查兩件事：ruff（沒用到的程式、吞掉錯誤的 except、遺留的 TODO 與 print、過於複雜或過長的函式）、`scripts/smell_gate.py`（守門仍接在測試與 CI 上，豁免沒有變多）。單獨執行時用 `.venv/bin/python -m ruff check --ignore-noqa .` 與 `.venv/bin/python scripts/smell_gate.py`，Windows 把 `.venv/bin/python` 換成 `.venv\Scripts\python.exe`。
+## 連接本機 MCP
 
-守門沒過時，修掉壞味道本身：刪掉不用的程式、把重複的部分抽成共用函式、把過大的函式拆開、在 except 裡處理錯誤或寫下為什麼可以略過。不要用這些方式讓它變綠：加 `# noqa` 註解（`--ignore-noqa` 已讓它無效）、把檔案加進任何 ignore 清單、關掉規則或調鬆門檻、在 `pyproject.toml` 的 `per-file-ignores` 或 `smell-budget.json` 增加項目、拿掉 ruff 的測試或 CI 步驟。確實需要豁免時先問李昇，同意後才改，並在設定檔寫下原因。
+讓 Claude Code、Codex、Cursor 或 Claude Desktop 以 stdio 啟動專案虛擬環境的 Python，參數為 `-m seo_pulse_mcp.server`。預設使用 `SEO_PULSE_CONNECTOR=fixture`，只讀取內建的 `example.com` 合成資料。SEO Pulse 本身不呼叫模型 API。
 
-`pyproject.toml` 的 `[tool.ruff.lint.per-file-ignores]` 裡指定單一檔案的項目，記的是守門上線前就存在的問題，只能減少。改到名單上的函式時順手拆小，再刪掉該檔案對應的規則代碼並執行 `.venv/bin/python scripts/smell_gate.py --write`。完整標準見 LS-Labs 工作區的 `docs/code-smell-gate.md`。
+MCP 使用另一組樣本，只有 2026-09-28 至 2026-10-11 這 14 天。連線後，請 AI 依下表呼叫兩次 `weekly_report`，看看結束日差一天有什麼影響。
 
-## 掛載到 Claude
+| MCP 呼叫 | GSC 站級點擊（上週 → 本週） | 週報可以怎麼寫 |
+|---|---:|---|
+| `weekly_report(end_date="2026-10-12")` | 64 → 24 | 本週只回傳 6 天，保留兩期觀測值，暫緩計算週變化。 |
+| `weekly_report(end_date="2026-10-11")` | 70 → 28 | 兩週各有 7 天，本週點擊比上週少 60%。 |
 
-Claude Desktop：編輯設定檔（Windows 為 `%APPDATA%\Claude\claude_desktop_config.json`，macOS 為 `~/Library/Application Support/Claude/claude_desktop_config.json`），把路徑換成此 repo 的絕對路徑後重新啟動 Claude。Windows 範例：
+只要任一週的 GSC 站級資料少於 7 天，週報就暫緩比較，也不發出全站點擊下滑（A1）或曝光下滑（A2）警報。即使兩週都完整，A1、A2 還需要本週之前完整的 28 天。上面兩例的基準期都不足，`baseline_weekly_avg` 為 `null`，兩項警報均未評估。GA4 實站資料另依報表品質與時區判斷能否比較。
+
+要核對哪些日期缺資料，可在 JSON 的 `data_scope.gsc` 查看 `returned_days`、`missing_dates` 與 `baseline_days`。若要把週報接進其他流程，請一併讀取 `not_evaluated`，避免把「未評估」當作「檢查正常」。
+
+### Codex CLI 與 Claude Code
+
+選擇你使用的用戶端，把 Python 路徑換成虛擬環境的絕對路徑。Windows 可用 `C:\path\to\seo-pulse\.venv\Scripts\python.exe`。
+
+```bash
+# Codex CLI
+codex mcp add seo-pulse --env SEO_PULSE_CONNECTOR=fixture -- "/path/to/seo-pulse/.venv/bin/python" -m seo_pulse_mcp.server
+
+# Claude Code
+claude mcp add seo-pulse -e SEO_PULSE_CONNECTOR=fixture -- "/path/to/seo-pulse/.venv/bin/python" -m seo_pulse_mcp.server
+```
+
+### Claude Desktop
+
+編輯設定檔（Windows 為 `%APPDATA%\Claude\claude_desktop_config.json`，macOS 為 `~/Library/Application Support/Claude/claude_desktop_config.json`），把路徑換成此 repo 的絕對路徑後重新啟動 Claude。Windows 範例：
 
 ```json
 {
@@ -93,78 +81,15 @@ Claude Desktop：編輯設定檔（Windows 為 `%APPDATA%\Claude\claude_desktop_
 }
 ```
 
-macOS／Linux 的 `command` 改為 `/path/to/seo-pulse/.venv/bin/python`。套件以 `pip install -e` 安裝，不需另設 `PYTHONPATH` 或 `cwd`。
+macOS／Linux 的 `command` 改為 `/path/to/seo-pulse/.venv/bin/python`。套件以 `pip install -e .` 安裝，不需另設 `PYTHONPATH` 或 `cwd`。
 
-Claude Code：
-
-```bash
-claude mcp add seo-pulse -e SEO_PULSE_CONNECTOR=fixture -- /path/to/seo-pulse/.venv/bin/python -m seo_pulse_mcp.server
-```
-
-Windows 把最後的路徑換成 `C:\path\to\seo-pulse\.venv\Scripts\python.exe`。週報流程見 `skill/SKILL.md`，可放進 Claude 的 Skills 使用。
-
-## 三種執行模式
-
-### 模式一：stdio（plugin，現行做法）
-
-上面「安裝」與「掛載到 Claude」描述的就是這個模式：Claude Code／Codex／Cursor 以 `uv run ... python -m seo_pulse_mcp.server` 啟動一個子行程，透過 stdin/stdout 跟伺服器溝通。不帶任何參數就是這個模式，行為與 0.1.0 完全相同。
-
-### 模式二：本機 HTTP（`/mcp`，僅供本機測試）
-
-> ⚠️ **這個模式沒有任何認證**。任何能連到這個位址與埠號的人都能呼叫全部工具，讀到你設定的 GSC／GA4 資料。
-> - 只能在你自己的電腦上做短暫測試，**不可對外開放、不可長期執行、不可綁定公開可連到的位址**。
-> - 要給 ChatGPT 等網頁版 AI 使用，請改用模式三。
-
-啟動方式（兩種都支援，啟動參數優先於環境變數）：
-
-```bash
-# 啟動參數
-.venv/bin/seo-pulse serve --transport http --host 127.0.0.1 --port 8000
-# 或
-.venv/bin/python -m seo_pulse_mcp.server --transport http --host 127.0.0.1 --port 8000
-
-# 環境變數
-export SEO_PULSE_TRANSPORT=http
-export SEO_PULSE_HTTP_HOST=127.0.0.1
-export SEO_PULSE_HTTP_PORT=8000
-.venv/bin/seo-pulse
-```
-
-伺服器會在 `http://127.0.0.1:8000/mcp` 提供 streamable HTTP 端點（`stateless_http=True`，每個請求各自處理，不保留跨請求的 session 狀態，方便之後水平擴充）。預設只會綁定本機（`127.0.0.1`／`localhost`／`::1`），並保留 SDK 內建的 DNS rebinding 保護。
-
-在 Windows PowerShell 可用以下指令啟動合成資料模式：
-
-```powershell
-$env:SEO_PULSE_CONNECTOR = 'fixture'
-.\.venv\Scripts\python.exe -m seo_pulse_mcp.server serve --transport http --host 127.0.0.1 --port 8000
-```
-
-開啟[網站健檢示範](http://127.0.0.1:8000/demo)檢視搜尋、流量與重要動作，或[下載示範數據 JSON](http://127.0.0.1:8000/demo/report.json)。兩個網址都接受 `?question=search`、`traffic`、`actions`，只讀取套件內的 `example.com` 樣本。MCP 的 `website_checkup` 可另指定 7 天或 28 天比較。
-
-若要綁定非本機位址（例如 `0.0.0.0`，讓同一網段的其他機器也能連上）：
-
-- 必須額外加上 `--allow-unauthenticated-remote` 旗標，伺服器會在 stderr 印出警告；沒加旗標會直接拒絕啟動。
-- 這個旗標不會加上任何認證，只是提醒你知道自己在做什麼。
-- 綁定非本機位址時，SDK 預設的 DNS rebinding 保護不會啟用。
-
-本機網頁工具需要呼叫時，可用 `SEO_PULSE_ALLOWED_ORIGINS` 加入允許的 Origin。
-
-### 模式三：雲端（ChatGPT 等網頁版 AI App，OAuth）
-
-設定 `SEO_PULSE_PUBLIC_URL` 等變數後，`seo-pulse serve --transport http` 會變成需要登入的雲端伺服器：
-
-- SEO Pulse 自己提供 OAuth 2.1 授權端（DCR、PKCE S256、protected resource metadata），使用者以 Google 帳號登入；
-- Google 授權與報表不落地；Firestore 只保存 HMAC 使用量與授權碼防重放紀錄，跨重啟共用限制；
-- 有邀請名單，以及每人、每日、全站的呼叫上限，並快取重複查詢；
-- 雲端版沒有預設網站：先 `list_sites`、`list_ga4_properties`，再帶 `site_url`、`property_id`。
-
-設定、部署到 Cloud Run、Google 同意畫面與費用上限見 [docs/hosting.md](docs/hosting.md)；上架 ChatGPT／Codex 插件目錄的 ZIP 由 `scripts/build_openai_plugin.py` 產生。
+[本機週報流程](skill/SKILL.md)列出判讀順序，也可用於 Claude Skills。
 
 ## 工具
 
 主要工具：`weekly_report(end_date=None, top_n=20, format="json")`。`format="markdown"` 時回傳排好版的繁中週報：標題、期間、關鍵數字、資料品質、依 P0/P1/P2 分組的發現、熱門頁面與查詢都由程式產生，AI 只替換「本週摘要」與「下週建議」兩段的佔位文字，數字不經 AI 轉抄。JSON 模式由伺服器端抓取本週、上週與前四週 baseline，保留來源口徑與 GA4 品質資訊，套用符合資料條件的 A1–A14 後回傳：`periods`、`totals`、`data_scope`、`data_quality`、`top_pages`／`top_queries`、依優先序排序的 `findings`（最多 `top_n` 筆，`findings_total` 為總數）、`priority_counts`、`not_evaluated` 與 `warnings`。
 
-`end_date` 省略時以 `SEO_PULSE_TIMEZONE` 的今天減 `SEO_PULSE_GSC_LAG_DAYS` 天選定日期。這個設定不會轉換來源資料的日界線：GSC 使用美國太平洋時區（`America/Los_Angeles`），GA4 使用各資源的 `time_zone`；兩者另列在 `data_scope`。baseline 是本週之前 28 天（含上週）的點擊／曝光總數除以 4；CTR 以該期間點擊除以曝光計算，平均排名以曝光加權，兩者不取每週或每日比率的算術平均。
+省略 `end_date` 時，內建樣本預設以 2026-10-11 結束。查自己的網站時，則以 `SEO_PULSE_TIMEZONE` 的今天減 `SEO_PULSE_GSC_LAG_DAYS` 天選定日期。這個設定不會轉換來源資料的日界線：GSC 使用美國太平洋時區（`America/Los_Angeles`），GA4 使用各資源的 `time_zone`；兩者另列在 `data_scope`。baseline 是本週之前 28 天（含上週）的點擊／曝光總數除以 4；CTR 以該期間點擊除以曝光計算，平均排名以曝光加權，兩者不取每週或每日比率的算術平均。
 
 單題健檢：`website_checkup(question, days=7, end_date=None, site_url=None, property_id=None, production_hosts=None)`。`question` 為 `search`（Google 搜尋的曝光與點擊，需要 `site_url`）、`traffic`（流量來源的變化）或 `actions`（重要事件；後兩者需要 `property_id`，並以 `site_url` 或 `production_hosts` 指定正式網域），比較相鄰的 7 或 28 天，回傳觀察、證據與一個下一步。要完整週報時改用 `weekly_report`。
 
@@ -224,9 +149,13 @@ $env:SEO_PULSE_CONNECTOR = 'fixture'
 
 `SEO_PULSE_CONNECTOR=fixture|google` 切換連接器。Google 連接器為自行撰寫的薄層，僅使用 GSC `https://www.googleapis.com/auth/webmasters.readonly` 與 GA4 `https://www.googleapis.com/auth/analytics.readonly`，各自授權與快取。
 
-Google 設定步驟：
+## 使用自己的網站
 
-1. 建立自己的 Google Cloud (GCP) 專案，啟用 **Search Console API** 及 **Google Analytics Data API**。
+本機版使用你自己建立的 Google OAuth 憑證，token 留在本機，查詢直接送往 Google。MCP 用戶端會收到工具回傳的資料，使用前請確認你選用的 AI 服務如何處理對話。
+
+以下指令適用於 macOS／Linux。Windows PowerShell 請用 `.\.venv\Scripts\python.exe` 取代 `.venv/bin/python`、`.\.venv\Scripts\seo-pulse.exe` 取代 `.venv/bin/seo-pulse`，並以 `$env:變數名稱 = "值"` 設定環境變數。
+
+1. 建立自己的 Google Cloud (GCP) 專案，啟用 **Search Console API** 及 **Google Analytics Data API**。若要使用 `list_ga4_properties`，另啟用 **Google Analytics Admin API**。
 2. 設定 OAuth 同意畫面；外部應用在測試階段先加入自己的 Google 帳號為測試使用者。
 3. 建立 OAuth 用戶端，應用程式類型選 **Desktop app／電腦版應用程式**。下載 client_secret JSON 至 repo 外，例如 `~/.config/seo-pulse/client_secret.json`。
 4. 安裝 Google 選用依賴：`.venv/bin/python -m pip install -e '.[google]'`，設定以下環境變數。
@@ -237,10 +166,10 @@ Google 設定步驟：
 export SEO_PULSE_GOOGLE_CLIENT_SECRET="$HOME/.config/seo-pulse/client_secret.json"
 export SEO_PULSE_TOKEN_DIR="$HOME/.config/seo-pulse/tokens"
 export SEO_PULSE_GSC_SITE_URL="sc-domain:example.com"  # 或 Search Console 中完整 URL-prefix
+export SEO_PULSE_PRODUCTION_HOSTS="example.com,www.example.com"  # 改成你的正式主機名稱
 export SEO_PULSE_GA4_PROPERTY_ID="123456789"  # 數字資源 ID，不是 G- 開頭的評估 ID
 export SEO_PULSE_CONNECTOR="google"
 .venv/bin/seo-pulse auth
-.venv/bin/seo-pulse
 ```
 
 MCP 設定中的 env 也須填入以上變數（使用絕對路徑），並將 `SEO_PULSE_CONNECTOR` 改為 `google`。帳號須已有對應 GSC 屬性及 GA4 資源的讀取權限。token 預設放在 repo 外的 `~/.config/seo-pulse/tokens/`，檔案僅擁有者可讀寫；`SEO_PULSE_TOKEN_DIR` 可覆寫位置。勿將憑證或 token 放入 repo；`.gitignore` 已排除 `tokens/` 與 `client_secret*.json`。有效 token 自動沿用，過期且可刷新時自動更新。
@@ -248,6 +177,8 @@ MCP 設定中的 env 也須填入以上變數（使用絕對路徑），並將 `
 GA4 先依 `SEO_PULSE_PRODUCTION_HOSTS`（逗號分隔，預設 example.com）白名單清理；localhost、127.0.0.1 與 `SEO_PULSE_EXCLUDE_HOSTS` 永遠排除。其他主機（含預覽站）一律排除。`clean_hosts` 回傳排除 sessions、比例及 >20% 污染警告；分析結果亦附此資料。正式主機採完整名稱匹配，不接受萬用字元，逗號後的空白會忽略。
 
 A9 以 `SEO_PULSE_CANONICAL_ORIGIN`（例如 `https://lslabs.tw`）判定正式網址；未設定時取 `https://` 加第一個正式主機。scheme 或主機不同的 GSC 網址（含 www 變體）才列為 A9。
+
+## 自訂異常規則
 
 異常規則 A1–A14 與 P0/P1/P2 的定義見 [`docs/rules.md`](docs/rules.md)。`rules.py` 集中門檻，`rules` 參數可覆寫 minimums、thresholds 等設定。輸入格式如下（數字為示意）：
 
@@ -270,6 +201,118 @@ current = {
 CTR 暫定值位於 `seo_pulse_mcp/config/ctr_benchmarks.json`，可用 `SEO_PULSE_CTR_BENCHMARKS_PATH` 或 `rules.ctr_benchmarks_path` 指向同格式 JSON，也可傳 `rules.expected_ctr_by_position`。這些值不是產業引用，累積 **4 週真實資料後須替換**為本站歷史中位數。
 
 `skill/SKILL.md` 與 `skills/seo-pulse/SKILL.md` 是繁中週報流程；AI 建議的依據只限週報表格裡的數字與 `docs/rules.md` 的規則定義，不引用外部研究或產業數據。2026-10-21 已用 LS-Labs 自有網站的真實 GSC／GA4 資料與 Desktop OAuth 驗證過 `weekly_report`。程式不修改網站。
+
+## 本機 HTTP 測試
+
+> ⚠️ **這個模式沒有任何認證**。任何能連到這個位址與埠號的人都能呼叫全部工具，讀到你設定的 GSC／GA4 資料。
+> - 只能在你自己的電腦上做短暫測試，**不可對外開放、不可長期執行、不可綁定公開可連到的位址**。
+> - 要給 ChatGPT 等網頁版 AI 使用，請參考[雲端 OAuth 設定](docs/hosting.md)。
+
+macOS／Linux 使用以下任一種方式。啟動參數優先於環境變數。
+
+```bash
+export SEO_PULSE_CONNECTOR=fixture
+# 啟動參數
+.venv/bin/seo-pulse serve --transport http --host 127.0.0.1 --port 8000
+# 或
+.venv/bin/python -m seo_pulse_mcp.server --transport http --host 127.0.0.1 --port 8000
+
+# 環境變數
+export SEO_PULSE_TRANSPORT=http
+export SEO_PULSE_HTTP_HOST=127.0.0.1
+export SEO_PULSE_HTTP_PORT=8000
+.venv/bin/seo-pulse
+```
+
+伺服器會在 `http://127.0.0.1:8000/mcp` 提供 streamable HTTP 端點（`stateless_http=True`，每個請求各自處理，不保留跨請求的 session 狀態，方便之後水平擴充）。預設只會綁定本機（`127.0.0.1`／`localhost`／`::1`），並保留 SDK 內建的 DNS rebinding 保護。
+
+在 Windows PowerShell 可用以下指令啟動合成資料模式：
+
+```powershell
+$env:SEO_PULSE_CONNECTOR = 'fixture'
+.\.venv\Scripts\python.exe -m seo_pulse_mcp.server serve --transport http --host 127.0.0.1 --port 8000
+```
+
+開啟[網站健檢示範](http://127.0.0.1:8000/demo)檢視搜尋、流量與重要動作，或[下載示範數據 JSON](http://127.0.0.1:8000/demo/report.json)。兩個網址都接受 `?question=search`、`traffic`、`actions`，只讀取套件內的 `example.com` 樣本。MCP 的 `website_checkup` 可另指定 7 天或 28 天比較。
+
+若要綁定非本機位址（例如 `0.0.0.0`，讓同一網段的其他機器也能連上）：
+
+- 必須額外加上 `--allow-unauthenticated-remote` 旗標，伺服器會在 stderr 印出警告；沒加旗標會直接拒絕啟動。
+- 這個旗標不會加上任何認證，只是提醒你知道自己在做什麼。
+- 綁定非本機位址時，SDK 預設的 DNS rebinding 保護不會啟用。
+
+本機網頁工具需要呼叫時，可用 `SEO_PULSE_ALLOWED_ORIGINS` 加入允許的 Origin。
+
+## 版本與更新
+
+不自動更新；工具描述有任何改變都會換新版本號，指紋見 tool-contract.json。
+
+- 要確認是否有新版，請開啟 GitHub master 上的 [`tool-contract.json`](https://github.com/Wenqing950519/lslabs-seo-pulse/blob/master/tool-contract.json)，比對 `version` 與 `fingerprint` 和你本機的副本。
+- 若不同，請先看變更紀錄。以 `pip install -e .` 安裝且追蹤遠端主分支的使用者，確認工作樹乾淨後可執行 `git pull --ff-only`。若相依套件改變，請重跑原安裝指令。更新後重新啟動 MCP。
+- 升級 `mcp` 或 `pydantic` 之後，若 `tool-contract.json` 的指紋改變，也算一次版本變更，要換新版本號。
+- `.venv/bin/python scripts/generate_tool_contract.py --check` 可驗證本機伺服器是否與自己的合約一致。
+
+## 開發與測試
+
+若已依照「離線重跑」建立虛擬環境，從安裝測試套件那一行開始。
+
+macOS／Linux：
+
+```bash
+python3 -m venv .venv
+.venv/bin/python -m pip install -e '.[test,google]'
+.venv/bin/python -m pytest -q
+```
+
+Windows（PowerShell）：
+
+```powershell
+py -m venv .venv
+.venv\Scripts\python.exe -m pip install -e ".[test,google]"
+.venv\Scripts\python.exe -m pytest -q
+```
+
+只用假資料試用時可改裝 `.[test]`；Google 相關測試會自動跳過。Windows 會一併安裝 `tzdata`，讓 `Asia/Taipei` 等時區可用。
+
+### 壞味道守門
+
+`pytest` 會一併執行 `ruff check --ignore-noqa .` 與 `scripts/smell_gate.py`（寫在 `tests/test_smell_gate.py`），CI 也會跑，沒過就不能交付。它檢查兩件事：ruff（沒用到的程式、吞掉錯誤的 except、遺留的 TODO 與 print、過於複雜或過長的函式）、`scripts/smell_gate.py`（守門仍接在測試與 CI 上，豁免沒有變多）。單獨執行時用 `.venv/bin/python -m ruff check --ignore-noqa .` 與 `.venv/bin/python scripts/smell_gate.py`，Windows 把 `.venv/bin/python` 換成 `.venv\Scripts\python.exe`。
+
+守門沒過時，修掉壞味道本身：刪掉不用的程式、把重複的部分抽成共用函式、把過大的函式拆開、在 except 裡處理錯誤或寫下為什麼可以略過。不要用這些方式讓它變綠：加 `# noqa` 註解（`--ignore-noqa` 已讓它無效）、把檔案加進任何 ignore 清單、關掉規則或調鬆門檻、在 `pyproject.toml` 的 `per-file-ignores` 或 `smell-budget.json` 增加項目、拿掉 ruff 的測試或 CI 步驟。確實需要豁免時先問李昇，同意後才改，並在設定檔寫下原因。
+
+`pyproject.toml` 的 `[tool.ruff.lint.per-file-ignores]` 裡指定單一檔案的項目，記的是守門上線前就存在的問題，只能減少。改到名單上的函式時順手拆小，再刪掉該檔案對應的規則代碼並執行 `.venv/bin/python scripts/smell_gate.py --write`。完整標準見 LS-Labs 工作區的 `docs/code-smell-gate.md`。
+
+## 既有外掛與雲端相容說明
+
+### Claude Code 外掛
+
+原有外掛仍可沿用。先安裝 [uv](https://docs.astral.sh/uv/)：macOS／Linux 執行 `curl -LsSf https://astral.sh/uv/install.sh | sh`，Windows 執行 `winget install astral-sh.uv`。Python 與套件由 uv 依 `uv.lock` 建在 plugin 自己的隔離環境，不碰你系統的 Python，也不用手動 pip install。
+
+```bash
+claude plugin marketplace add Wenqing950519/lslabs-seo-pulse
+claude plugin install seo-pulse@lslabs-seo-pulse
+```
+
+也可以先 clone 再用本機路徑：`claude plugin marketplace add /absolute/path/to/lslabs-seo-pulse`。第一次啟動會下載依賴，約需數十秒。Windows、macOS、Linux 走同一套設定，Windows 11 已實測連線成功。
+
+另附 Codex（`.codex-plugin/plugin.json`）與 Cursor（`.cursor-plugin/plugin.json`）manifest，啟動方式相同。
+
+若從 GitHub 加入 marketplace，先執行 `claude plugin marketplace update lslabs-seo-pulse`，再執行 `claude plugin update seo-pulse@lslabs-seo-pulse`。
+
+### 雲端 OAuth
+
+網頁版 AI 可透過已部署的 MCP 伺服器使用工具。除兩個 Google 唯讀權限外，雲端版另申請 `openid` 和 `email`，詳見[隱私權政策](https://lslabs.tw/seo-pulse/privacy/)。
+
+設定 `SEO_PULSE_PUBLIC_URL` 等變數後，`seo-pulse serve --transport http` 會變成需要登入的雲端伺服器：
+
+- SEO Pulse 自己提供 OAuth 2.1 授權端（DCR、PKCE S256、protected resource metadata），使用者以 Google 帳號登入；
+- Google 授權與報表不落地；Firestore 只保存 HMAC 使用量與授權碼防重放紀錄，跨重啟共用限制；
+- 可設定邀請名單，以及每人、每日、全站的呼叫上限，並快取重複查詢；
+- 雲端版沒有預設網站：先 `list_sites`、`list_ga4_properties`，再帶 `site_url`、`property_id`。
+
+設定、部署到 Cloud Run、Google 同意畫面與費用上限見 [docs/hosting.md](docs/hosting.md)；上架 ChatGPT／Codex 插件目錄的 ZIP 由 `scripts/build_openai_plugin.py` 產生。
+
+顯示名稱與週報頁尾以 `seo_pulse_mcp/branding.py` 為準；頁尾連到產品頁 [lslabs.tw/seo-pulse](https://lslabs.tw/seo-pulse/)。
 
 ---
 免費、開源（MIT）。由 LS-Labs 製作。

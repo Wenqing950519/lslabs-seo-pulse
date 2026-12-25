@@ -134,13 +134,18 @@ def _site_rules(run, periods, base_site):
             run.emit(rule, 'site', _Evidence(n, o, o, site, old_site))
 
 
-def _detail_rules(run, rows, old_rows, baseline, origin):
+def _detail_rules(run, current, previous, origin):
+    rows, old_rows = current.get('gsc', []), previous.get('gsc', [])
+    baseline = current.get('baseline')
     thresholds, benchmarks = run.thresholds, run.benchmarks
     for dimension in ('page', 'query'):
         new, old = aggregate(rows, dimension, origin), aggregate(old_rows, dimension, origin)
         base = aggregate(baseline.get('gsc', []), dimension, origin) if baseline is not None else {}
         for entity in sorted(new.keys() | old.keys()):
             n, o = new.get(entity, {}), old.get(entity, {})
+            # Keep one-period observations (including A7/A8), not paired deltas from partial weeks.
+            if n and current.get('gsc_comparable') is False:
+                o = {}
             nc, oc = n.get('clicks', 0), o.get('clicks', 0)
             ni, oi = n.get('impressions', 0), o.get('impressions', 0)
             if dimension == 'page':
@@ -240,16 +245,18 @@ def detect_anomalies(current, previous, rules=None, settings=None):
     quality = current.get('data_quality') or quality
     old_ga, _ = clean_hosts(previous.get('ga4', []), hosts, settings)
     baseline = current.get('baseline')
-    rows, old_rows = current.get('gsc', []), previous.get('gsc', [])
     site_rows, old_site_rows = _control_rows(current), _control_rows(previous)
     site = aggregate(site_rows).get('site', {})
     old_site = aggregate(old_site_rows).get('site', {})
+    if current.get('gsc_comparable') is False:
+        # Keep raw dates for A14, but don't use partial totals for A1/A2 or GA4 ranking.
+        site, old_site = {}, {}
     base_site = aggregate(_control_rows(baseline)).get('site', {})
     periods = _Periods(site, old_site, ga, old_ga, _ga4_comparable(current, previous))
     run = _Evaluation(cfg, mins, thresholds, benchmarks)
     _site_rules(run, periods, base_site)
-    _detail_rules(run, rows, old_rows, baseline, origin)
-    _noncanonical_rule(run, rows, origin)
+    _detail_rules(run, current, previous, origin)
+    _noncanonical_rule(run, current.get('gsc', []), origin)
     _ga4_rules(run, periods)
     _cross_source_rule(run, periods, current)
     _daily_gap_rule(run, site_rows, ga if periods.ga_evaluable else [])

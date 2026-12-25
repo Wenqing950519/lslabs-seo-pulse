@@ -35,6 +35,9 @@
 
 ## 資料前提
 
+- `weekly_report` 與 `website_checkup` 對相同期間的全站資料使用同一標準。GSC 依選定日期逐天核對獨立控制列。任一期完全無列為 `insufficient_data`，兩期有值但日期不足為 `limited`。兩者都保留觀測值，暫停全站變化率與 A1–A4 的跨期判斷。A5、A6 只列本期觀察，A14 仍可提示日期中斷。未回傳日不推定為零。
+- 兩週各有完整 7 天時可比較兩期，基期為零的指標仍不算變化率。若前 28 天控制列未齊，週報的 `baseline_weekly_avg` 為 `null`，A1、A2 列入未評估。查看 `data_scope.gsc` 的 `returned_days`、`missing_dates` 與 `baseline_days` 可核對涵蓋範圍。單獨使用 `detect_anomalies` 時由呼叫端確認期間是否完整。
+- 兩個入口都依 GA4 有效主機列、品質與時區判斷能否比較，真站不要求每天都有事件。內建 GA4 示範若超出樣本日期，僅列觀測值。週報可從 `data_scope.ga4.status` 與 `periods_comparable` 判讀。
 - `gsc` 只放同一層級的每日 query／page 診斷明細；`gsc_site` 放獨立按日取得、無 query／page 欄位的 property 控制列，不可混放。`baseline.gsc_site` 為前四週每週平均。明細可能因匿名查詢或回傳限制而少於控制值，不能冒稱全站總量。[GSC 全量資料限制](https://developers.google.com/webmaster-tools/v1/how-tos/all-your-data)
 - 沒有回傳列保留未知值，不補為 0。A7 的本期與 A8 的前期為 `None`，變化率也為 `None`；A14 區分明確回傳 0 與未回傳的 `None`。明細發現標示 `scope=returned_details`，不能由少列推論整站故障。[Search Analytics 查詢說明](https://developers.google.com/webmaster-tools/v1/searchanalytics/query)
 - GA4 先依 `SEO_PULSE_PRODUCTION_HOSTS` 白名單清理，localhost、127.0.0.1 與 `SEO_PULSE_EXCLUDE_HOSTS` 一律排除。A10–A13 與 GA4 A14 需兩期 `data_quality.ga4_evaluable=True` 且 `time_zone` 均已知相同，或由呼叫端以兩期頂層 `ga4_evaluable=True` 明確確認可評估；完全未提供品質資料視為未知。任何頂層／內層 false，或已提供但未知／不一致的時區，都會停止評估，不能用頂層 true 覆蓋。A10–A12 另要求兩期均有清理後 rows。時區、抽樣、閾值等品質依 API metadata 判讀。[GA4 ResponseMetaData](https://developers.google.com/analytics/devguides/reporting/data/v1/rest/v1beta/ResponseMetaData)

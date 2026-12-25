@@ -27,11 +27,11 @@ REPORT = {"end_date": "2026-10-11", "site_url": "sc-domain:example.com", "proper
 WORKFLOWS = ("cold_weekly", "three_retries", "cached_weekly", "select_then_check", "empty_weekly")
 DELAYS = {"query": 0.015, "report_with_metadata": 0.015, "list_sites": 0.015, "list_properties": 0.015}
 # Five findings in this fixture have a traffic impact of 42. Windows and Linux
-# libm differ by one ULP in their unweighted score. Both digests are from the
-# unmodified base report. Select by the local math result and compare every byte.
+# libm differ by one ULP in their unweighted score. The 14-day fixture supports
+# weekly changes but no 28-day baseline. Compare every byte for the local libm.
 REPORT_DIGEST = {
-    2.633468455579586: "488b2371c9d856abd73a6ff36260987a14c15f71d548492d29c28b9c370de322",
-    2.6334684555795866: "78f6fef9f0a189a68e1879b8d8ab3cb649417b2d44f97800df4247f211ca9a96",
+    2.633468455579586: "e5f481685dbef6f6006934aa307bb711010607926c66a28465ae6e7354055cae",
+    2.6334684555795866: "a706228d8114f582367c9a6259b61d38005a96cae4a13af0dbd40f81780bf8d1",
 }.get(1 + math.log10(1 + 42))
 REPORT_CALLS = {"query": 4, "report_with_metadata": 2}
 EXPECTED = {
@@ -40,7 +40,7 @@ EXPECTED = {
     "cached_weekly": (REPORT_DIGEST, {}),
     "select_then_check": ("e5e8165b91c8d30695705558244b910043ed9f71e4e77963549e1ffb62ba712b",
                           {"list_sites": 1, "query": 1}),
-    "empty_weekly": ("f96322bf1680203ad4d73a9acbcec0241704097810c154002412b7966df81765", REPORT_CALLS),
+    "empty_weekly": ("76d03719b3f0c3ea0ecbdfe1253eb1329870303d551722e056f30095157b9a8e", REPORT_CALLS),
 }
 
 

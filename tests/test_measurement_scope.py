@@ -7,6 +7,7 @@ from seo_pulse_mcp import server
 from seo_pulse_mcp.report import build_weekly_report
 from seo_pulse_mcp.render import render_markdown
 from seo_pulse_mcp.settings import load_settings
+from test_weekly_report import with_explicit_zero_days
 
 
 def row(day, clicks, impressions, **extra):
@@ -21,6 +22,11 @@ class ScopedGSC:
         self.calls.append((start, end, dimensions))
         rows = self.controls if dimensions == ['date'] else self.details
         return [dict(r) for r in rows if start <= r['date'] <= end]
+
+
+def _observed_controls(rows):
+    return [{k: r[k] for k in ("date", "clicks", "impressions", "position")}
+            for r in with_explicit_zero_days(rows, "2026-10-18")]
 
 
 class QualityGA4:
@@ -79,7 +85,7 @@ def test_site_totals_and_baseline_do_not_sum_incomplete_diagnostics():
                 row('2026-09-14', 100, 1000)]
     details = [row('2026-10-12', 1, 10, query='visible', page='https://example.com/a'),
                row('2026-10-05', 80, 800, query='visible', page='https://example.com/a')]
-    report = build(ScopedGSC(controls, details))
+    report = build(ScopedGSC(_observed_controls(controls), details))
     gsc = report['totals']['gsc']
     assert gsc['current']['clicks'] == gsc['previous']['clicks'] == 100
     assert gsc['current']['ctr'] == .1
@@ -213,7 +219,7 @@ def test_property_ctr_and_position_use_exposure_weights_including_baseline():
     controls = [dict(row(day, clicks, impressions), position=position)
                 for day in ('2026-10-12', '2026-10-05')
                 for clicks, impressions, position in ((50, 100, 2), (50, 900, 10))]
-    totals = build(ScopedGSC(controls, []))['totals']['gsc']
+    totals = build(ScopedGSC(_observed_controls(controls), []))['totals']['gsc']
     for period in ('current', 'previous', 'baseline_weekly_avg'):
         assert totals[period]['ctr'] == .1
         assert totals[period]['position'] == 9.2

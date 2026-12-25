@@ -1,0 +1,74 @@
+{
+  "ai-share": {
+    "tested": false,
+    "answer_index": 1,
+    "reason": [
+      "甲站的 AI 點擊翻倍，乙站是分母減半。",
+      "Site A doubled its AI clicks. Site B halved its denominator."
+    ],
+    "claim": [
+      "甲站 AI 點擊從 50 增至 100，Web 總點擊仍是 1,000。乙站 AI 點擊維持 50，Web 總點擊從 1,000 降至 500。",
+      "Site A’s AI clicks rose from 50 to 100 while total Web clicks held at 1,000. Site B’s AI clicks stayed at 50 while its Web clicks fell from 1,000 to 500."
+    ],
+    "action": [
+      "Google 的 Web 總數已含 AI 點擊。先拆開看分子與分母，不能再相加，也無法判定 AI 額外帶來多少訪客。",
+      "Web totals already include AI clicks. Keep the numerator and denominator in view. Adding them double-counts clicks, and neither example measures incremental visitors."
+    ],
+    "url": "https://developers.google.com/webmaster-tools/v1/searchanalytics/query",
+    "ref": "Google · Search Analytics API"
+  },
+  "detail": {
+    "tested": true,
+    "answer_index": 0,
+    "reason": [
+      "全站持平，局部的下滑仍然值得查。",
+      "Sitewide clicks held steady. Investigate the local drop."
+    ],
+    "claim": [
+      "兩週的全站點擊都是 100 次。該搜尋詞與頁面的可見點擊從 80 次減至 1 次。",
+      "The property had 100 clicks in each week. Returned clicks for this query–page pair fell from 80 to 1."
+    ],
+    "action": [
+      "查同一頁面的其他搜尋詞，另查不帶搜尋詞的頁面總數。明細可能省略資料，不能拿來推算全站。",
+      "Review other queries for the page and fetch its total without grouping by query. Detail rows may omit data."
+    ],
+    "url": "https://developers.google.com/webmaster-tools/v1/how-tos/all-your-data",
+    "ref": "Google · Search Console"
+  },
+  "coverage": {
+    "tested": true,
+    "answer_index": 2,
+    "reason": [
+      "只有乙站兩週的日期都齊全，能確認跌幅。",
+      "Only B has two complete weeks and a confirmed drop."
+    ],
+    "claim": [
+      "乙的全站點擊從 100 降到 60。甲只回傳 6 天，共觀測到 60 次點擊，完整一週的變化待查。",
+      "B fell from 100 to 60 clicks. A recorded 60 clicks across six returned days. Its full-week change remains open."
+    ],
+    "action": [
+      "用甲的原站、原期間與相同條件重查。模擬補回第 7 天的 40 次後，甲回到 100 次。未回傳也可能是沒有曝光，實際原因要另查。",
+      "Recheck A with the original property, dates and filters. In our replay, day seven adds 40 clicks, bringing A to 100. A missing row could also reflect no impressions."
+    ],
+    "url": "https://developers.google.com/webmaster-tools/v1/searchanalytics/query",
+    "ref": "Google · Search Analytics"
+  },
+  "ga4": {
+    "tested": true,
+    "answer_index": 1,
+    "reason": [
+      "可以報告觀測值，還不知道門檻影響了多少。",
+      "Report what came back. The impact of the threshold is unknown."
+    ],
+    "claim": [
+      "GA4 兩期分別回傳 280 與 140 次工作階段。本期受資料門檻限制，暫緩判定完整流量的跌幅。",
+      "GA4 returned 280 sessions and then 140. The current report is subject to thresholding. We’re holding the claim about the full traffic change."
+    ],
+    "action": [
+      "先查 GA4 的資料品質提示，用相同範圍的彙總報表交叉核對。旗標為真時，仍可能沒有任何資料遭隱藏。",
+      "Inspect the quality indicator and cross-check an aggregate report with the same scope. A true flag can occur even when no rows were hidden."
+    ],
+    "url": "https://developers.google.com/analytics/devguides/reporting/data/v1/rest/v1beta/ResponseMetaData",
+    "ref": "Google · GA4 ResponseMetaData"
+  }
+}

@@ -2,7 +2,8 @@
 from collections import defaultdict
 from datetime import date, timedelta
 
-from .connectors.fixture import FixtureGA4Connector, FixtureGSCConnector
+from . import comparison
+from .connectors.fixture import FixtureGSCConnector
 from .report import _change, _gsc_totals, read_ga4_report
 
 
@@ -22,19 +23,6 @@ def _channels(rows):
     return counts
 
 
-def _sample_window(question, gsc, ga4, fixture, end_date):
-    """The bundled sample's date range (GA4 questions) and the end date it implies when none is given."""
-    sample_dates = None
-    if fixture and question != "search" and isinstance(ga4, FixtureGA4Connector):
-        dates = [row["date"] for row in ga4.data["ga4"]]
-        if dates:
-            sample_dates = {"start": min(dates), "end": max(dates)}
-            end_date = end_date or sample_dates["end"]
-    elif fixture and question == "search" and end_date is None and isinstance(gsc, FixtureGSCConnector):
-        end_date = max((row["date"] for row in gsc.data["gsc"]), default=None)
-    return sample_dates, end_date
-
-
 def _search_checkup(result, gsc, settings, days):
     previous, current = result["periods"]["previous"], result["periods"]["current"]
     # No query/page dimension: this is the property control, including anonymized queries.
@@ -42,32 +30,29 @@ def _search_checkup(result, gsc, settings, days):
     older = [row for row in rows if row["date"] < current["start"]]
     newer = [row for row in rows if row["date"] >= current["start"]]
     before, after = _gsc_totals(older), _gsc_totals(newer)
+    coverage = comparison.search_scope(older, newer, date.fromisoformat(current["start"]), days)
+    counts = coverage["returned_days"]
     result.update(source="Google Search Console", site=settings.gsc_site_url or settings.canonical_origin,
-                  scope={"time_zone": "America/Los_Angeles", "aggregation": "byProperty"},
-                  status="comparable" if older and newer else "insufficient_data")
-    returned_days = {"previous": len(older), "current": len(newer)}
-    result["scope"]["returned_days"] = returned_days
-    if min(returned_days.values()) < days:
-        result["limits"].append(f"每期 {days} 天，前期回傳 {len(older)} 天、本期 {len(newer)} 天。未回傳的日期維持未知。")
-        if older and newer:
-            result["status"] = "limited"
+                  scope={"time_zone": "America/Los_Angeles", "aggregation": "byProperty", "returned_days": counts},
+                  status=coverage["status"])
+    if result["status"] != "comparable":
+        missing = coverage["missing_dates"]
+        result["scope"]["missing_dates"] = missing
+        result["limits"].append(f'每期 {days} 天，前期回傳 {counts["previous"]} 天、本期 {counts["current"]} 天。'
+                                f'未回傳日期維持未知：{"、".join(missing["previous"] + missing["current"])}。')
     keys = ("clicks", "impressions", "ctr")
     result["limits"].append("曝光、點擊與點閱率描述 Google 搜尋結果；變化原因需要再查。")
     next_step = "比較兩期的頁面和搜尋詞，先看哪些頁面少了曝光，或曝光仍在但點擊變少。"
     return keys, before, after, next_step
 
 
-def _ga4_scope(result, ga4, settings, sample_dates, outside_sample):
+def _ga4_scope(result, ga4, settings, sample_dates):
     """Read both periods and record what they cover and how far they can be compared."""
     previous, current = result["periods"]["previous"], result["periods"]["current"]
     older, old_quality = read_ga4_report(ga4, previous["start"], previous["end"], settings)
     newer, new_quality = read_ga4_report(ga4, current["start"], current["end"], settings)
     zones = [old_quality["time_zone"], new_quality["time_zone"]]
-    status = "comparable"
-    if not older or not newer:
-        status = "insufficient_data"
-    elif outside_sample or not (old_quality["ga4_evaluable"] and new_quality["ga4_evaluable"] and zones[0] and zones[0] == zones[1]):
-        status = "limited"
+    status = comparison.analytics_status((older, old_quality), (newer, new_quality))
     hosts = list(settings.production_hosts)
     result.update(source="Google Analytics 4", site=settings.canonical_origin if result["fixture"] else ", ".join(hosts),
                   scope={"production_hosts": hosts, "previous_timezone": zones[0], "current_timezone": zones[1],
@@ -76,9 +61,6 @@ def _ga4_scope(result, ga4, settings, sample_dates, outside_sample):
     result["limits"].extend(dict.fromkeys(old_quality["ga4_warnings"] + new_quality["ga4_warnings"]))
     if sample_dates:
         result["scope"]["sample_dates"] = sample_dates
-    if outside_sample:
-        result["limits"].append(f'GA4 示範資料僅涵蓋 {sample_dates["start"]} 至 {sample_dates["end"]}，'
-                                '超出樣本日期的資料未知。')
     if zones[0] != zones[1]:
         result["limits"].append("兩期的 GA4 時區不一致。")
     if old_quality["excluded_sessions"] or new_quality["excluded_sessions"]:
@@ -111,18 +93,22 @@ def build_checkup(question, gsc, ga4, settings, end_date=None, days=7):
     if question not in QUESTIONS or days not in (7, 28):
         raise ValueError("請選 search、traffic 或 actions，期間為 7 或 28 天。")
     fixture = settings.connector == "fixture"
-    sample_dates, end_date = _sample_window(question, gsc, ga4, fixture, end_date)
+    sample_dates = comparison.sample_dates(ga4, settings) if question != "search" else None
+    if sample_dates:
+        end_date = end_date or sample_dates["end"]
+    elif fixture and question == "search" and end_date is None and isinstance(gsc, FixtureGSCConnector):
+        end_date = max((row["date"] for row in gsc.data["gsc"]), default=None)
     end = date.fromisoformat(end_date) if end_date else settings.default_end_date()
     start = end - timedelta(days=days - 1)
     previous = {"start": (start - timedelta(days=days)).isoformat(), "end": (start - timedelta(days=1)).isoformat()}
     current = {"start": start.isoformat(), "end": end.isoformat()}
-    outside_sample = sample_dates and (previous["start"] < sample_dates["start"] or current["end"] > sample_dates["end"])
+    outside_sample = comparison.outside_sample(sample_dates, previous["start"], current["end"])
     result = {"question": question, "fixture": fixture, "periods": {"previous": previous, "current": current},
               "limits": [], "channel_change": None}
     if question == "search":
         keys, before, after, next_step = _search_checkup(result, gsc, settings, days)
     else:
-        older, newer = _ga4_scope(result, ga4, settings, sample_dates, outside_sample)
+        older, newer = _ga4_scope(result, ga4, settings, sample_dates)
         keys, before, after, next_step = _ga4_metrics(result, question, older, newer)
     result["metrics"] = {key: {"previous": before[key], "current": after[key],
                                "change_pct": _change(after[key], before[key]) if result["status"] == "comparable" else None}

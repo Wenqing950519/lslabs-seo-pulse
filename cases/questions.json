@@ -1,0 +1,209 @@
+{
+  "version": 1,
+  "synthetic": true,
+  "scope": "Each pair compares 2026-10-05 through 10-11 and 2026-10-12 through 10-18. GSC Web, PT, same property and filters within each example. GA4 example.com, Asia/Taipei. All values synthetic.",
+  "questions": [
+    {
+      "id": "ai-share",
+      "name": [
+        "AI 點擊占比",
+        "AI click share"
+      ],
+      "title": [
+        "AI 點擊占比翻倍，點擊也翻倍了嗎？",
+        "AI’s share of clicks doubled. Did AI clicks double too?"
+      ],
+      "note": [
+        "兩站的 Google AI 點擊占比都從 5% 升到 10%。哪一站的 AI 點擊數也翻倍了？",
+        "AI features went from 5% to 10% of Web clicks on both sites. Where did the AI click count also double?"
+      ],
+      "rows": [
+        [
+          "甲站 · AI 點擊",
+          "Site A · AI clicks",
+          50,
+          100
+        ],
+        [
+          "甲站 · Web 總點擊",
+          "Site A · all Web clicks",
+          1000,
+          1000
+        ],
+        [
+          "乙站 · AI 點擊",
+          "Site B · AI clicks",
+          50,
+          50
+        ],
+        [
+          "乙站 · Web 總點擊",
+          "Site B · all Web clicks",
+          1000,
+          500
+        ]
+      ],
+      "options": [
+        [
+          "兩站都翻倍",
+          "Both sites"
+        ],
+        [
+          "只有甲站",
+          "Site A only"
+        ],
+        [
+          "只有乙站",
+          "Site B only"
+        ]
+      ]
+    },
+    {
+      "id": "detail",
+      "name": [
+        "明細與全站",
+        "Detail vs. total"
+      ],
+      "title": [
+        "點擊從 80 掉到 1，該重寫全站嗎？",
+        "Clicks fell from 80 to 1. Rewrite the whole site?"
+      ],
+      "note": [
+        "同一個搜尋詞和頁面的明細急跌。兩期各有 7 天的全站資料，這週能向團隊報告什麼？",
+        "One query–page pair lost most of its clicks. Both weeks have seven days of property data. What should the team hear?"
+      ],
+      "rows": [
+        [
+          "該詞與頁面 · 點擊",
+          "Query and page · clicks",
+          80,
+          1
+        ],
+        [
+          "全站 · 點擊",
+          "Property · clicks",
+          100,
+          100
+        ],
+        [
+          "全站 · 回傳天數",
+          "Days returned",
+          7,
+          7
+        ]
+      ],
+      "options": [
+        [
+          "全站持平，先查該頁",
+          "Flat site total. Inspect that page."
+        ],
+        [
+          "全站少了 98.75%",
+          "The site lost 98.75% of clicks."
+        ],
+        [
+          "明細下滑可以忽略",
+          "Ignore the drop in the detail."
+        ]
+      ]
+    },
+    {
+      "id": "coverage",
+      "name": [
+        "缺一天的週報",
+        "One day missing"
+      ],
+      "title": [
+        "同樣從 100 變 60，哪一站能報跌幅？",
+        "Both went from 100 to 60. Which drop can you report?"
+      ],
+      "note": [
+        "兩站前四週平均每週都有 100 次點擊。你要在這週的報告保留哪個判斷？",
+        "Both sites averaged 100 clicks a week over the previous four weeks. Which statement belongs in the report?"
+      ],
+      "rows": [
+        [
+          "甲 · 全站點擊",
+          "A · site clicks",
+          100,
+          60
+        ],
+        [
+          "甲 · 回傳天數",
+          "A · days returned",
+          7,
+          6
+        ],
+        [
+          "乙 · 全站點擊",
+          "B · site clicks",
+          100,
+          60
+        ],
+        [
+          "乙 · 回傳天數",
+          "B · days returned",
+          7,
+          7
+        ]
+      ],
+      "options": [
+        [
+          "兩者都跌了 40%",
+          "Both fell 40%."
+        ],
+        [
+          "兩份都暫緩",
+          "Hold both claims."
+        ],
+        [
+          "只確認乙跌了 40%",
+          "Only B shows a full-week drop."
+        ]
+      ]
+    },
+    {
+      "id": "ga4",
+      "name": [
+        "GA4 資料門檻",
+        "GA4 thresholds"
+      ],
+      "title": [
+        "GA4 只回傳一半，流量就少一半嗎？",
+        "GA4 returned half as many sessions. Did traffic halve?"
+      ],
+      "note": [
+        "兩期使用相同資源、主機和時區。本週的 subjectToThresholding 為 true，週報該怎麼寫？",
+        "Same property, hosts and time zone. This week GA4 set subjectToThresholding to true. Which statement is safe?"
+      ],
+      "rows": [
+        [
+          "工作階段",
+          "Sessions",
+          280,
+          140
+        ],
+        [
+          "受資料門檻限制",
+          "Threshold flag",
+          "false",
+          "true"
+        ]
+      ],
+      "options": [
+        [
+          "確認流量腰斬",
+          "Traffic definitely halved."
+        ],
+        [
+          "列出觀測值，暫緩判斷",
+          "Report the values. Hold the claim."
+        ],
+        [
+          "確定藏了 140 次",
+          "Exactly 140 sessions are hidden."
+        ]
+      ]
+    }
+  ]
+}

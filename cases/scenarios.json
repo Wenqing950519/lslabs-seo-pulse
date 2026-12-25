@@ -1,0 +1,117 @@
+{
+  "synthetic": true,
+  "site": "sc-domain:example.com",
+  "end_date": "2026-10-18",
+  "baseline_week": [15,15,14,14,14,14,14],
+  "cases": {
+    "detail": {
+      "question": "search",
+      "week": [15,15,14,14,14,14,14],
+      "visible_previous": [12,12,12,11,11,11,11],
+      "visible_current": [1,0,0,0,0,0,0],
+      "expected": {
+        "previous": 100,
+        "current": 100,
+        "status": "comparable",
+        "weekly_change": 0,
+        "checkup_change": 0,
+        "alerts": [
+          "A3"
+        ],
+        "detail_clicks": [80,1]
+      }
+    },
+    "gap": {
+      "question": "search",
+      "week": [10,10,10,10,10,10,null],
+      "expected": {
+        "previous": 100,
+        "current": 60,
+        "status": "limited",
+        "weekly_change": null,
+        "checkup_change": null,
+        "alerts": [],
+        "missing_dates": [
+          "2026-10-18"
+        ]
+      }
+    },
+    "restored": {
+      "question": "search",
+      "week": [10,10,10,10,10,10,40],
+      "expected": {
+        "previous": 100,
+        "current": 100,
+        "status": "comparable",
+        "weekly_change": 0,
+        "checkup_change": 0,
+        "alerts": [],
+        "missing_dates": []
+      }
+    },
+    "loss": {
+      "question": "search",
+      "week": [10,10,8,8,8,8,8],
+      "expected": {
+        "previous": 100,
+        "current": 60,
+        "status": "comparable",
+        "weekly_change": -40,
+        "checkup_change": -40,
+        "alerts": [
+          "A1"
+        ],
+        "missing_dates": []
+      }
+    },
+    "ga4": {
+      "question": "traffic",
+      "week": [15,15,14,14,14,14,14],
+      "sessions_per_day": [40,20],
+      "thresholded": true,
+      "expected": {
+        "previous": 280,
+        "current": 140,
+        "status": "limited",
+        "weekly_change": null,
+        "checkup_change": null,
+        "alerts": []
+      }
+    },
+    "zero": {
+      "question": "search",
+      "week": [0,0,0,0,0,0,0],
+      "expected": {
+        "previous": 100,
+        "current": 0,
+        "status": "comparable",
+        "weekly_change": -100,
+        "checkup_change": -100,
+        "alerts": [
+          "A1"
+        ]
+      }
+    },
+    "empty": {
+      "question": "search",
+      "week": [null,null,null,null,null,null,null],
+      "expected": {
+        "previous": 100,
+        "current": null,
+        "status": "insufficient_data",
+        "weekly_change": null,
+        "checkup_change": null,
+        "alerts": [],
+        "missing_dates": [
+          "2026-10-12",
+          "2026-10-13",
+          "2026-10-14",
+          "2026-10-15",
+          "2026-10-16",
+          "2026-10-17",
+          "2026-10-18"
+        ]
+      }
+    }
+  }
+}

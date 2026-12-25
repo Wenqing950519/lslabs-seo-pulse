@@ -3,13 +3,13 @@ from threading import Event
 import pytest
 
 from seo_pulse_mcp.report import build_weekly_report
-from test_weekly_report import FakeGA4, FakeGSC, gsc_row, settings
+from test_weekly_report import FakeGA4, FakeGSC, gsc_row, settings, with_explicit_zero_days
 
 
 def test_one_property_read_preserves_rolling_baseline_and_week_boundaries():
-    gsc = FakeGSC([gsc_row(day, clicks=count) for day, count in [
+    gsc = FakeGSC(with_explicit_zero_days([gsc_row(day, clicks=count) for day, count in [
         ("2026-09-06", 99), ("2026-09-07", 4), ("2026-09-28", 2), ("2026-10-04", 1),
-        ("2026-10-05", 3), ("2026-10-11", 7), ("2026-10-12", 88)]])
+        ("2026-10-05", 3), ("2026-10-11", 7), ("2026-10-12", 88)]]))
     report = build_weekly_report(gsc, FakeGA4([]), settings(), end_date="2026-10-11")
     totals = report["totals"]["gsc"]
     assert [totals[key]["clicks"] for key in ("current", "previous", "baseline_weekly_avg")] == [10, 3, 1.75]

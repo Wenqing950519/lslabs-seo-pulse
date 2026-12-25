@@ -7,6 +7,7 @@ from contextvars import copy_context
 from dataclasses import replace
 from datetime import date, timedelta
 
+from . import comparison
 from .anomalies import aggregate, detect_anomalies
 from .ga4_metrics import ai_sessions, key_events, organic_sessions
 from .hosts import clean_hosts
@@ -64,6 +65,22 @@ def read_ga4_report(connector, start, end, settings, production_hosts=None):
     rows, quality = clean_hosts(raw, production_hosts, settings)
     pages = metadata.get("pages", [])
     flags = []
+    sample = comparison.sample_dates(connector, settings)
+    if comparison.outside_sample(sample, start, end):
+        flags.append(comparison.sample_limit(sample))
+    flags.extend(_ga4_quality_flags(metadata, pages))
+    zones = {page.get("time_zone") for page in pages if page is not None}
+    zone = next(iter(zones)) if len(zones) == 1 and None not in zones and metadata.get("available") else None
+    if not zone:
+        flags.append("GA4 資源時區未取得或分頁不一致。")
+    flags = list(dict.fromkeys(flags))
+    quality.update(ga4_metadata=metadata, ga4_warnings=flags, ga4_evaluable=not flags,
+                   time_zone=zone, rows_returned=len(raw))
+    return rows, quality
+
+
+def _ga4_quality_flags(metadata, pages):
+    flags = []
     if not metadata.get("available") or not pages:
         flags.append("未取得完整 GA4 品質資訊，資料完整度未知。")
     for page in pages:
@@ -82,14 +99,7 @@ def read_ga4_report(connector, start, end, settings, production_hosts=None):
             flags.append("GA4 回傳資料截斷資訊，請檢查 data_truncation_reasons。")
         if page.get("empty_reason"):
             flags.append(f"GA4 空報表原因：{page['empty_reason']}。")
-    zones = {page.get("time_zone") for page in pages if page is not None}
-    zone = next(iter(zones)) if len(zones) == 1 and None not in zones and metadata.get("available") else None
-    if not zone:
-        flags.append("GA4 資源時區未取得或分頁不一致。")
-    flags = list(dict.fromkeys(flags))
-    quality.update(ga4_metadata=metadata, ga4_warnings=flags, ga4_evaluable=not flags,
-                   time_zone=zone, rows_returned=len(raw))
-    return rows, quality
+    return flags
 
 
 def _property_controls(gsc, baseline_start, previous_start, current_start, end):
@@ -128,25 +138,37 @@ def _weekly_sources(connectors, periods, settings, production_hosts):
     return now, old, controls, baseline_rows, (ga4_current, ga4_previous)
 
 
-def _gsc_gaps(baseline, baseline_days, controls, details):
-    """Rules the Search Console reads cannot support, and warnings about days without control rows."""
+def _search_scope(controls, current_start, baseline_start):
     site_now, site_old, baseline_site = controls
+    scope = comparison.search_scope(site_old, site_now, current_start, 7)
+    days = 7 * BASELINE_WEEKS
+    scope["baseline_days"] = days - len(comparison.missing_dates(baseline_site, baseline_start, days))
+    scope["periods_comparable"] = scope["status"] == "comparable"
+    return scope
+
+
+def _gsc_gaps(baseline, scope, details):
+    """Rule eligibility is separate from the two-week change shown in the table."""
     gsc_now, gsc_old = details
     not_evaluated, warnings = [], []
+    for period, label in (("current", "本週"), ("previous", "上週")):
+        missing = scope["missing_dates"][period]
+        if missing:
+            warnings.append(f"{label} GSC 只有 {7 - len(missing)}/7 天回傳控制列。未回傳日期：{'、'.join(missing)}。"
+                            "可能沒有曝光或尚未取得資料，請核對相同日期，暫不計算全站週變化。")
+    if scope["baseline_days"] < 7 * BASELINE_WEEKS:
+        warnings.append(f'前四週只有 {scope["baseline_days"]}/{7 * BASELINE_WEEKS} 天回傳控制列，暫不計算每週平均。')
     if baseline is None:
         not_evaluated.append({"rules": "A1/A2/A8", "reason": "前四週沒有 GSC 資料，無法比較 baseline。"})
-    elif len(baseline_days) < 7 * BASELINE_WEEKS:
-        warnings.append(f"baseline 只有 {len(baseline_days)}/{7 * BASELINE_WEEKS} 天回傳控制列；無列日期可能無曝光或資料未取得，不能斷定缺漏。")
-    current_days = {r["date"] for r in site_now}
-    if site_now and len(current_days) < 7:
-        warnings.append(f"本週 GSC 只有 {len(current_days)}/7 天回傳控制列；無列日期可能無曝光或資料未取得，請確認後再下結論。")
-    if not site_now or not site_old or not baseline_site:
-        not_evaluated.append({"rules": "A1/A2", "reason": "本週、上週或 baseline 缺少全站控制資料；不以明細或零值代替。"})
+    elif not scope["periods_comparable"] or not baseline["gsc_site"]:
+        not_evaluated.append({"rules": "A1/A2", "reason": "本週、上週或前四週的全站控制日期不足，無法確認全站下滑。"})
     if not gsc_now:
         not_evaluated.append({"rules": "A3-A6/A8/A9", "reason": "本週沒有回傳 GSC 診斷明細，不代表全站零流量。"})
     if not gsc_old:
         not_evaluated.append({"rules": "A3/A4/A7", "reason": "上週沒有回傳 GSC 診斷明細，無法建立頁面／查詢的跨期比較。"})
-    if not site_now:
+    if gsc_now and gsc_old and not scope["periods_comparable"]:
+        not_evaluated.append({"rules": "A3/A4", "reason": "控制日期不足，僅保留明細觀測值，暫不判定頁面跌幅或排名跌出前十。"})
+    if not scope["returned_days"]["current"]:
         not_evaluated.append({"rules": "A14（GSC）", "reason": "本週沒有 GSC 控制列，無法辨識日期觀測中斷。"})
     return not_evaluated, warnings
 
@@ -173,6 +195,9 @@ def build_weekly_report(gsc, ga4, settings, end_date=None, top_n=20, now=None, r
     # for both passes, including callers that invoke the report builder directly.
     if production_hosts is not None:
         settings = replace(settings, production_hosts=tuple(production_hosts))
+    sample = comparison.sample_dates(ga4, settings)
+    if sample and end_date is None and now is None:
+        end_date = sample["end"]
     end = date.fromisoformat(end_date) if end_date else settings.default_end_date(now)
     if top_n < 1:
         raise ValueError("top_n must be >= 1")
@@ -184,29 +209,30 @@ def build_weekly_report(gsc, ga4, settings, end_date=None, top_n=20, now=None, r
         (gsc, ga4), (current, previous, baseline_window), settings, production_hosts)
     site_now, site_old, baseline_site = controls
     # Baseline is a weekly average of the four weeks before the current one, never their sum.
-    baseline_days = {r["date"] for r in baseline_site}
+    scope = _search_scope(controls, current[0], baseline_window[0])
     baseline = None
     if baseline_site or baseline_rows:
         average = lambda rows: [{**r, "clicks": r["clicks"] / BASELINE_WEEKS,
                                  "impressions": r["impressions"] / BASELINE_WEEKS} for r in rows]
-        baseline = {"gsc": average(baseline_rows), "gsc_site": average(baseline_site)}
+        baseline = {"gsc": average(baseline_rows),
+                    "gsc_site": average(baseline_site) if scope["baseline_days"] == 7 * BASELINE_WEEKS else []}
 
     # Measure data quality on raw rows before anomaly detection rechecks hosts.
     (ga_now, quality_now), (ga_old, quality_old) = ga4_pair
     same_ga4_timezone = bool(quality_now["time_zone"]) and quality_now["time_zone"] == quality_old["time_zone"]
-    ga4_evaluable = (quality_now["ga4_evaluable"] and quality_old["ga4_evaluable"]
-                     and same_ga4_timezone and bool(ga_now) and bool(ga_old))
+    ga4_status = comparison.analytics_status(ga4_pair[1], ga4_pair[0])
+    ga4_evaluable = ga4_status == "comparable"
 
     findings = detect_anomalies({"gsc": gsc_now, "gsc_site": site_now, "ga4": ga_now,
                                 "baseline": baseline, "data_quality": quality_now,
+                                "gsc_comparable": scope["periods_comparable"],
                                 "ga4_evaluable": ga4_evaluable, "cross_source_comparable": False},
                                 {"gsc": gsc_old, "gsc_site": site_old, "ga4": ga_old,
                                  "data_quality": quality_old}, rules, settings)
     for item in findings:
         item.pop("data_quality", None)
 
-    not_evaluated, warnings = _gsc_gaps(baseline, baseline_days, (site_now, site_old, baseline_site),
-                                        (gsc_now, gsc_old))
+    not_evaluated, warnings = _gsc_gaps(baseline, scope, (gsc_now, gsc_old))
     _ga4_gaps(not_evaluated, warnings, (ga_now, ga_old), (quality_now, quality_old),
               (same_ga4_timezone, ga4_evaluable))
     warnings.append("GSC 頁面／查詢為 API 回傳的診斷明細，可能省略匿名或其他列；不能加總為全站、推定未回傳項目為零或計算可信覆蓋率。")
@@ -221,9 +247,9 @@ def build_weekly_report(gsc, ga4, settings, end_date=None, top_n=20, now=None, r
     origin = settings.canonical_origin
     ai_sources = (rules or {}).get("ai_sources", RULES["ai_sources"])
     gsc_totals = {"current": _gsc_totals(site_now), "previous": _gsc_totals(site_old),
-                  "baseline_weekly_avg": _gsc_totals(baseline["gsc_site"]) if baseline_site else None}
+                  "baseline_weekly_avg": _gsc_totals(baseline["gsc_site"]) if baseline and baseline["gsc_site"] else None}
     gsc_totals["change_pct"] = {k: _change(gsc_totals["current"][k], gsc_totals["previous"][k])
-                                for k in gsc_totals["current"]}
+                                if scope["periods_comparable"] else None for k in gsc_totals["current"]}
     ga4_totals = {"current": _ga4_totals(ga_now, ai_sources),
                   "previous": _ga4_totals(ga_old, ai_sources)}
     ga4_totals["change_pct"] = {k: _change(ga4_totals["current"][k], ga4_totals["previous"][k]) if ga4_evaluable else None
@@ -232,10 +258,10 @@ def build_weekly_report(gsc, ga4, settings, end_date=None, top_n=20, now=None, r
         "site": origin,
         "fixture": settings.connector == "fixture",
         "timezone": settings.timezone,
-        "data_scope": {"gsc": {"aggregation": "byProperty", "dimensions": ["date"],
+        "data_scope": {"gsc": {**scope, "aggregation": "byProperty", "dimensions": ["date"],
                                 "timezone": "America/Los_Angeles", "site_url": settings.gsc_site_url,
                                 "details": "returned_query_page_rows"},
-                       "ga4": {"production_hosts": list(settings.production_hosts),
+                       "ga4": {"status": ga4_status, "production_hosts": list(settings.production_hosts),
                                "periods_comparable": ga4_evaluable,
                                "current_timezone": quality_now["time_zone"],
                                "previous_timezone": quality_old["time_zone"]},

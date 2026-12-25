@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 
 import pytest
 
@@ -31,6 +31,13 @@ class FakeGA4:
 
 def gsc_row(day, clicks=10, impressions=100):
     return dict(date=day, query='查詢', page='https://example.com/', clicks=clicks, impressions=impressions, position=5)
+
+
+def with_explicit_zero_days(rows, end="2026-10-11"):
+    """These arithmetic fixtures model observed zeros, not unreturned dates."""
+    observed = {r["date"] for r in rows}
+    days = ((date.fromisoformat(end) - timedelta(days=i)).isoformat() for i in range(35))
+    return rows + [gsc_row(day, 0, 0) for day in days if day not in observed]
 
 
 def settings(**env):
@@ -75,7 +82,7 @@ def test_google_mode_requires_real_production_hosts(monkeypatch):
 # --- weekly report ----------------------------------------------------------
 
 def test_weekly_report_windows_baseline_and_daily_rows():
-    gsc = FakeGSC([gsc_row('2026-09-14', clicks=40, impressions=400)])
+    gsc = FakeGSC(with_explicit_zero_days([gsc_row('2026-09-14', clicks=40, impressions=400)]))
     report = build_weekly_report(gsc, FakeGA4([]), settings(), end_date='2026-10-11')
     assert report['periods'] == {
         'current': {'start': '2026-10-05', 'end': '2026-10-11'},
@@ -94,7 +101,8 @@ def test_weekly_report_detects_daily_gap_and_counts():
     assert any(f['rule'] == 'A14' and f['entity'] == 'gsc:2026-10-07' for f in report['findings'])
     assert report['totals']['gsc']['current']['clicks'] == 60
     assert report['totals']['gsc']['previous']['clicks'] == 10
-    assert report['totals']['gsc']['change_pct']['clicks'] == pytest.approx(500)
+    assert report['totals']['gsc']['change_pct']['clicks'] is None
+    assert report["data_scope"]["gsc"]["returned_days"] == {"current": 6, "previous": 1}
     assert any('本週 GSC 只有 6/7 天' in w for w in report['warnings'])
 
 
@@ -108,7 +116,8 @@ def test_weekly_report_on_fixture_keeps_quality_and_is_compact():
     assert sum(report['priority_counts'].values()) == report['findings_total']
     assert all('data_quality' not in f for f in report['findings'])
     assert report['totals']['ga4']['current']['sessions'] == 140
-    assert [item['rules'] for item in report['not_evaluated']] == ['A13']
+    assert report["data_scope"]["gsc"]["baseline_days"] == 7
+    assert [item['rules'] for item in report['not_evaluated']] == ['A1/A2', 'A13']
 
 
 def test_weekly_report_lists_rules_without_baseline():
