@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "synthetic": true,
   "scope": "Each pair compares 2026-10-05 through 10-11 and 2026-10-12 through 10-18. GSC Web, PT, same property and filters within each example. GA4 example.com, Asia/Taipei. All values synthetic.",
   "questions": [
@@ -42,20 +42,6 @@
           1000,
           500
         ]
-      ],
-      "options": [
-        [
-          "兩站都翻倍",
-          "Both sites"
-        ],
-        [
-          "只有甲站",
-          "Site A only"
-        ],
-        [
-          "只有乙站",
-          "Site B only"
-        ]
       ]
     },
     {
@@ -90,20 +76,6 @@
           "Days returned",
           7,
           7
-        ]
-      ],
-      "options": [
-        [
-          "全站持平，先查該頁",
-          "Flat site total. Inspect that page."
-        ],
-        [
-          "全站少了 98.75%",
-          "The site lost 98.75% of clicks."
-        ],
-        [
-          "明細下滑可以忽略",
-          "Ignore the drop in the detail."
         ]
       ]
     },
@@ -146,20 +118,6 @@
           7,
           7
         ]
-      ],
-      "options": [
-        [
-          "兩者都跌了 40%",
-          "Both fell 40%."
-        ],
-        [
-          "兩份都暫緩",
-          "Hold both claims."
-        ],
-        [
-          "只確認乙跌了 40%",
-          "Only B shows a full-week drop."
-        ]
       ]
     },
     {
@@ -189,21 +147,11 @@
           "false",
           "true"
         ]
-      ],
-      "options": [
-        [
-          "確認流量腰斬",
-          "Traffic definitely halved."
-        ],
-        [
-          "列出觀測值，暫緩判斷",
-          "Report the values. Hold the claim."
-        ],
-        [
-          "確定藏了 140 次",
-          "Exactly 140 sessions are hidden."
-        ]
       ]
     }
+  ],
+  "task": [
+    "請直接回覆站主。先說可以確認什麼，再給支持結論的數字、限制和一個下一步。",
+    "Reply to the site owner with the conclusion, evidence, limits and one next step."
   ]
 }

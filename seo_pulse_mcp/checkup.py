@@ -4,6 +4,7 @@ from datetime import date, timedelta
 
 from . import comparison
 from .connectors.fixture import FixtureGSCConnector
+from .render import render_checkup
 from .report import _change, _gsc_totals, read_ga4_report
 
 
@@ -12,8 +13,11 @@ QUESTIONS = {
     "search": "Google 搜尋帶來的點擊變少了嗎？",
     "actions": "訪客在網站上完成的重要動作變少了嗎？",
 }
-METRICS = {"sessions": "造訪次數", "clicks": "搜尋點擊", "impressions": "搜尋曝光",
-           "ctr": "搜尋結果點閱率", "key_events": "記錄到的關鍵事件"}
+METRIC_NOTES = {
+    "search": "曝光、點擊與點閱率描述 Google 搜尋結果；變化原因需要再查。",
+    "traffic": "一次造訪以一個工作階段計。管道比較只涵蓋兩期都有回傳的管道。",
+    "actions": "關鍵事件合計涵蓋此資源設定的所有重要動作。實際詢問或訂單數仍需核對事件名稱和業務紀錄。",
+}
 
 
 def _channels(rows):
@@ -39,9 +43,8 @@ def _search_checkup(result, gsc, settings, days):
         missing = coverage["missing_dates"]
         result["scope"]["missing_dates"] = missing
         result["limits"].append(f'每期 {days} 天，前期回傳 {counts["previous"]} 天、本期 {counts["current"]} 天。'
-                                f'未回傳日期維持未知：{"、".join(missing["previous"] + missing["current"])}。')
+                                f'{"、".join(missing["previous"] + missing["current"])} 未回傳資料。')
     keys = ("clicks", "impressions", "ctr")
-    result["limits"].append("曝光、點擊與點閱率描述 Google 搜尋結果；變化原因需要再查。")
     next_step = "比較兩期的頁面和搜尋詞，先看哪些頁面少了曝光，或曝光仍在但點擊變少。"
     return keys, before, after, next_step
 
@@ -81,10 +84,8 @@ def _ga4_metrics(result, question, older, newer):
             channel = max(paired, key=lambda name: abs(new[name] - old[name]))
             if new[channel] != old[channel]:
                 result["channel_change"] = {"channel": channel, "previous": old[channel], "current": new[channel]}
-        result["limits"].append("一次造訪以一個工作階段計。管道比較只涵蓋兩期都有回傳的管道。")
         next_step = "查看變動管道的來源與活動記錄，核對宣傳時間或流量標記是否改變。"
     else:
-        result["limits"].append("關鍵事件合計涵蓋此資源設定的所有重要動作。實際詢問或訂單數仍需核對事件名稱和業務紀錄。")
         next_step = "請網站管理者確認送出表單或完成購買時記錄的事件名稱，再與同期間的表單或訂單明細核對。"
     return keys, before, after, next_step
 
@@ -121,4 +122,6 @@ def build_checkup(question, gsc, ga4, settings, end_date=None, days=7):
         next_step = ("在 Search Console 對照相同網站與日期的成效報表，確認兩期涵蓋的日期。"
                      if question == "search" else "先核對 GA4 的資料品質提示和資源時區，本次僅列出已觀測的數字。")
     result["next_step"] = next_step
+    result["answer"] = render_checkup(result)
+    result["limits"].append(METRIC_NOTES[question])
     return result

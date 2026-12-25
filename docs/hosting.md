@@ -4,7 +4,7 @@
 
 上線後的狀態檢查、用量、費用與警示門檻見 [monitoring.md](monitoring.md)。
 
-0.4.0 已提供免登入的[網站健檢示範](https://pulse.lslabs.tw/demo)與[示範數據 JSON](https://pulse.lslabs.tw/demo/report.json)。兩個網址都可透過 `question=traffic|search|actions` 選擇題目，資料來自套件內固定的 `example.com` 樣本。受邀使用者以 Google 帳號授權後，才能透過 `/mcp` 查詢自己的資料。工具呼叫沿用共用額度。
+本版透過 `/mcp` 在 AI 對話中提供健檢與週報。受邀使用者以 Google 帳號授權後才能查詢自己的資料。原有 `/demo/report.json` 仍只提供固定的 example.com 樣本，支援 `question=traffic|search|actions`。若由舊版升級，請將指向 `/demo` 展示頁的連結改為 MCP 連線說明。
 
 雲端模式讓 ChatGPT 等網頁版 AI App 以插件方式使用 SEO Pulse。工具、週報與規則和本機版完全相同，差在三件事：
 

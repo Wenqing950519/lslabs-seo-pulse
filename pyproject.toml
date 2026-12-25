@@ -23,7 +23,7 @@ seo-pulse = "seo_pulse_mcp.server:main"
 include = ["seo_pulse_mcp*"]
 
 [tool.setuptools.package-data]
-seo_pulse_mcp = ["fixtures/*.json", "config/*.json", "templates/*.html"]
+seo_pulse_mcp = ["fixtures/*.json", "config/*.json"]
 
 # 壞味道守門：標準見 LS-Labs 工作區的 docs/code-smell-gate.md，自我檢查是 scripts/smell_gate.py。
 # 一律以 `ruff check --ignore-noqa .` 執行，所以行內 `# noqa` 無效。

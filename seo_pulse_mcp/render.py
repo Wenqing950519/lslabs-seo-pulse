@@ -1,4 +1,4 @@
-"""Deterministic Markdown layout for weekly_report; the AI only fills summary and recommendations."""
+"""Chat-ready checkups and Markdown weekly reports based on the computed metrics."""
 from .branding import DISPLAY_NAME, footer
 from .caller import current_caller
 from .rules import RULE_LABELS
@@ -32,6 +32,45 @@ def _position(value):
 
 def _change(value):
     return "無法計算" if value is None else f"{value:+.1f}%".replace("+-", "-")
+
+
+def _verdict(metric, values, status):
+    if status != "comparable":
+        return f"{metric}是否增減，目前無法判斷。"
+    pct = values["change_pct"]
+    if pct is None:
+        return f"{metric}前期為零，無法計算變化百分比。"
+    if pct == 0:
+        return f"{metric}與前期持平。"
+    direction = "減少" if pct < 0 else "增加"
+    amount = f"{abs(pct):.1f}%" if abs(pct) >= 0.05 else "不到 0.1%"
+    return f"{metric}比前期{direction} {amount}。"
+
+
+def render_checkup(result):
+    """Use only the selected source. Never calculate a missing change from raw counts."""
+    key, label = {"search": ("clicks", "Google 搜尋點擊"), "traffic": ("sessions", "工作階段"),
+                  "actions": ("key_events", "GA4 記錄的關鍵事件")}[result["question"]]
+    values = result["metrics"][key]
+    marker = "【示範資料】" if result["fixture"] else ""
+    parts = [marker + _verdict(label, values, result["status"])]
+    observations = []
+    for period in ("previous", "current"):
+        dates = result["periods"][period]
+        count = "次數未知" if values[period] is None else f"記錄到 {_number(values[period])} 次"
+        observations.append(f'{dates["start"]} 至 {dates["end"]} {count}')
+    parts.append(f'依據 {result["source"]} 的 {result["site"]} 資料，' + "，".join(observations) + "。")
+    channel = result["channel_change"]
+    if channel:
+        name = "自然搜尋" if channel["channel"] == "Organic Search" else channel["channel"]
+        parts.append(f'兩期都有資料的管道中，{name}變動最大，從 {_number(channel["previous"])} 次變為 '
+                     f'{_number(channel["current"])} 次。')
+    if result["status"] != "comparable":
+        parts.extend(result["limits"])
+    if key == "key_events":
+        parts.append("關鍵事件包含多種動作，無法直接推算訂單或詢問量。")
+    parts.append(result["next_step"])
+    return "\n\n".join((parts[0], "".join(parts[1:-1]), parts[-1]))
 
 
 def _table(header, rows):

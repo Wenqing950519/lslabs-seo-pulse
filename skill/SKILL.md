@@ -6,6 +6,8 @@ description: 以本機 SEO Pulse MCP 的 Google Search Console 與 GA4 資料產
 使用繁體中文。所有工具都是唯讀，不會修改網站。從 `list_sites` 選擇網站時，將 `siteUrl` 原樣傳入 `site_url`。清單項目的 `fake` 或結果的 `fixture` 為 true 時，週報和對話都標明示範資料，後續明細沒有旗標時仍沿用清單標記。
 
 ## 流程
+站主只問搜尋點擊、流量來源或重要動作時，分別用 `website_checkup` 的 `search`、`traffic` 或 `actions`，參考 `answer` 和 `limits` 直接回覆，保留兩期日期、數字及一個 `next_step`。詢問實站但只連到示範資料時，先說明需要設定唯讀來源。要求完整週報時才走下方週報流程，在對話中交付。
+
 若要比較相鄰兩週各管道的工作階段數，直接呼叫一次 `ga4_compare_weeks(end_date=...)`，不先做健檢。依 `sessionDefaultChannelGroup` 分組加總 `current`、`previous` 各期的 `sessions`，核對兩期 `data_quality`。缺列或缺值保留未知，品質受限只列觀測值。
 
 依需求選一種格式，指定週次時傳 `end_date`（該週最後一天，YYYY-MM-DD）。沿用已選好的網站與資源，不自行重算或為了查日期再抓一份。

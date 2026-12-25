@@ -17,13 +17,6 @@ def load_data(name):
     return json.loads((ROOT / name).read_text(encoding="utf-8"))
 
 
-def question_pack():
-    questions = load_data("questions.json")
-    answers = load_data("answers.json")
-    cases = [{**q, **answers[q["id"]]} for q in questions.pop("questions")]
-    return {**questions, "cases": cases}
-
-
 def _days(start, values):
     for offset, count in enumerate(values):
         if count is not None:
@@ -70,7 +63,7 @@ def _replay(data, case):
     source, metric = ("gsc", "clicks") if case["question"] == "search" else ("ga4", "sessions")
     totals = report["totals"][source]
     scope = report["data_scope"][source]
-    result = {"previous": totals["previous"][metric], "current": totals["current"][metric],
+    result = {"answer": check["answer"], "previous": totals["previous"][metric], "current": totals["current"][metric],
               "checkup_previous": check["metrics"][metric]["previous"],
               "checkup_current": check["metrics"][metric]["current"],
               "status": scope["status"], "checkup_status": check["status"],

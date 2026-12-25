@@ -20,9 +20,16 @@ def test_each_question_uses_only_its_source(monkeypatch, question, metric, previ
     assert result["fixture"] and result["status"] == "comparable"
     assert result["metrics"][metric] == {"previous": previous, "current": current, "change_pct": (current / previous - 1) * 100}
     assert result["next_step"]
+    answer = result["answer"]
+    assert "示範資料" in answer and result["source"] in answer and "example.com" in answer
+    assert all(date in answer for period in result["periods"].values() for date in period.values())
+    assert str(previous) in answer and str(current) in answer and answer.endswith(result["next_step"])
+    assert ("60.0%" if question == "search" else "50.0%") in answer
     if question == "traffic":
+        assert "自然搜尋" in answer
         assert result["channel_change"] == {"channel": "Organic Search", "previous": 280, "current": 140}
     if question == "actions":
+        assert "關鍵事件" in answer and "訂單" in answer
         assert any("訂單" in note for note in result["limits"])
 
 
@@ -54,6 +61,7 @@ def test_live_ga4_does_not_require_one_event_row_for_every_date(monkeypatch):
     report = server.website_checkup("traffic", site_url="sc-domain:example.com", property_id="1234",
                                     end_date="2026-11-01", days=28)
     assert report["status"] == "comparable" and "sample_dates" not in report["scope"]
+    assert "示範" not in report["answer"]
 
 
 def test_restricted_ga4_comparison_returns_observations_only(monkeypatch):
@@ -78,6 +86,14 @@ def test_partial_search_days_do_not_prove_a_change(monkeypatch):
     result = server.website_checkup("search", end_date="2026-10-11")
     assert result["scope"]["returned_days"]["current"] == 6
     assert result["status"] == "limited" and result["metrics"]["clicks"]["change_pct"] is None
+    assert "2026-10-06" in result["answer"] and "%" not in result["answer"]
+    assert "6 天" in result["answer"] and "無法判斷" in result["answer"]
+
+
+def test_mcp_provides_conversation_guidance_without_a_skill():
+    guide = server.mcp.instructions
+    for term in ("answer", "search", "traffic", "actions", "直接在對話", "next_step"):
+        assert term in guide
 
 
 def test_hosted_checkup_requires_only_the_selected_source(monkeypatch):

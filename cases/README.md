@@ -4,23 +4,20 @@
 
 All inputs are synthetic. Seven scenarios run the same reporting functions as the MCP server. One arithmetic example tests interpretation of Google AI click share. No Google credentials, AI client, network calls or model fees are needed to replay them after [installation](../README.md). The case library is part of this source checkout.
 
-## 先試，再看答案
+## 離線驗收
 
-在專案根目錄用已安裝相依套件的 Python 執行。Windows 未啟用虛擬環境時，把 `python` 換成 `.\.venv\Scripts\python.exe`。
+在專案根目錄以安裝好相依套件的 Python 執行。Windows 未啟用虛擬環境時，把 `python` 換成 `.\.venv\Scripts\python.exe`。
 
 ```bash
 python -m cases
 python -m cases --json
-python -m cases --html weekly-quiz.html
 ```
 
-第一行逐例顯示 PASS 或 FAIL，第二行輸出預期值、實際值和不符欄位，第三行產生可離線開啟的繁中／英文互動題。發現差異時會以非零狀態結束。HTML 只會寫入新檔，重跑時可換一個檔名。
+第一行顯示各案例是否通過及健檢的回覆底稿，第二行輸出完整預期值、實際值和差異。發現差異時以非零狀態結束。執行 `python -m pytest -q tests/test_public_cases.py tests/test_website_checkup.py` 可另外驗證回答是否交代來源、期間、資料限制和下一步。
 
-要測其他 AI，另開一段對話，只附 [questions.json](questions.json)，不要附上解答或整個專案。可直接用這句提問。
+要核對 AI 的最終措辭，將 [questions.json](questions.json) 單獨提供給 AI，請它按站主的原問題直接回答。再逐題對照 [answers.json](answers.json) 的結論、理由與下一步。請核對證據，無需逐字相同。這組測試只看模型如何解讀已提供的資料。要測實際選用工具的行為，請用 [README 的對話範例](../README.md) 連線後直接提問。
 
-> 每題選一個選項，寫一句有數字依據、能放進週報的話，再列出不能從資料推論的事和下一步。請按題號作答。
-
-Compare against [answers.json](answers.json) after the response. Each row holds a Chinese label, an English label, the previous value and the current value. Language indexes are 0 for Traditional Chinese and 1 for English. The answer index is zero-based. Check the rationale as well as the letter. Passing these published examples does not measure performance on new sites.
+Each input row has Chinese and English labels followed by the previous and current values. Give the model only the questions file. Compare its replies with the separate reference answers. The offline runner checks the engine, not a model's final wording.
 
 ## 重跑結果應該怎麼看
 

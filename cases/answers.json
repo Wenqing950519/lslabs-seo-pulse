@@ -1,7 +1,6 @@
 {
   "ai-share": {
     "tested": false,
-    "answer_index": 1,
     "reason": [
       "甲站的 AI 點擊翻倍，乙站是分母減半。",
       "Site A doubled its AI clicks. Site B halved its denominator."
@@ -19,7 +18,6 @@
   },
   "detail": {
     "tested": true,
-    "answer_index": 0,
     "reason": [
       "全站持平，局部的下滑仍然值得查。",
       "Sitewide clicks held steady. Investigate the local drop."
@@ -37,7 +35,6 @@
   },
   "coverage": {
     "tested": true,
-    "answer_index": 2,
     "reason": [
       "只有乙站兩週的日期都齊全，能確認跌幅。",
       "Only B has two complete weeks and a confirmed drop."
@@ -55,7 +52,6 @@
   },
   "ga4": {
     "tested": true,
-    "answer_index": 1,
     "reason": [
       "可以報告觀測值，還不知道門檻影響了多少。",
       "Report what came back. The impact of the threshold is unknown."

@@ -1,23 +1,32 @@
 # LS-Labs SEO Pulse
 
-**全站搜尋點擊從 100 次降到 60 次，週報能寫「下滑 40%」嗎？** 在合成案例 `gap` 裡，本週只回傳 6 天，SEO Pulse 保留 60 次的觀測值，暫緩比較。換成 `loss`，兩週各有 7 天，前四週平均每週 100 次，週報就會列出 40% 跌幅並發出警報。
+**把 SEO Pulse 接到你的 AI，直接問「這週 Google 搜尋帶來的點擊變少了嗎？」** AI 會查詢你授權的網站，告訴你哪些變化可以確認、依據是什麼，以及接下來先查哪裡。想看完整週報，在同一段對話接著問就好。
 
-SEO Pulse 是可在本機自建的開源唯讀 MCP 伺服器，用 Google Search Console（GSC）和 Google Analytics 4（GA4）做單題健檢與繁中週報。[14 條判讀規則](docs/rules.md)由程式計算，報告會列出哪些結論還缺證據。
+SEO Pulse 是開源、可自建的唯讀 MCP 伺服器。它向 AI 提供 Google Search Console（GSC）和 Google Analytics 4（GA4）工具、[14 條判讀規則](docs/rules.md)與回覆指引。安裝 MCP 即可使用，不必另裝 Skill 或開啟網站。資料查詢與計算在伺服器完成，AI 負責按問題整理答案。
 
-**Clicks fell from 100 to 60. Can you report a 40% drop?** In `gap`, only six days came back. In `loss`, both weeks are complete and the four-week baseline confirms the alert. Run this open-source, read-only MCP server locally for Search Console and GA4. Replay the [synthetic cases](cases/README.md) without a Google account or an AI client.
+**Ask your AI about search clicks, traffic sources or key events.** This self-hosted, read-only MCP server checks the evidence and returns an answer with dates, metrics, limits and a next step. Ask for a full weekly report in the same conversation. Start with the offline sample, then connect a site you control.
 
-## 離線重跑 · Replay locally
+## 裝好後可以直接問什麼
 
-使用 Python 3.10 以上版本，在含有 `pyproject.toml` 和 `cases/` 的專案根目錄執行。初次安裝需要下載相依套件，之後可離線重跑。若已在安裝好專案的 Python 環境，只要執行 `python -m cases`。
+> **你**　用示範資料看一下，Google 搜尋點擊有變少嗎？
+>
+> **AI**　【示範資料】Google 搜尋點擊比前一週減少 60%。
+>
+> Search Console 顯示，example.com 在 2026-09-28 至 10-04 有 70 次點擊，10-05 至 10-11 有 28 次。先比對兩週的頁面和搜尋詞，找出哪些頁面曝光減少，哪些曝光仍在但點擊變少。
 
-From the repository root, use Python 3.10+ and the commands for your platform. Once installed, the cases run offline.
+如果接著問「改查截至 10 月 12 日的那一週呢？」，這次只回傳 6 天。AI 應說明兩週分別觀測到 64、24 次，10 月 12 日沒有回傳資料，暫時無法判斷整週跌幅。
+
+也可以直接問「哪個管道的造訪次數變動最大？」、「重要事件變少，能判斷訂單也變少嗎？」或「請給我截至 10 月 11 日的繁中週報，列出下週最該查的事」。範例數字來自內建合成資料，實際措辭由 AI 決定。
+
+## 安裝本機 MCP
+
+使用 Python 3.10 以上版本，在專案根目錄執行。首次安裝需下載相依套件。預設使用 example.com 示範資料，不需要 Google 帳號。要查真實成效，請完成[網站授權](#使用自己的網站)。
 
 **macOS / Linux**
 
 ```bash
 python3 -m venv .venv
 .venv/bin/python -m pip install -e .
-.venv/bin/python -m cases
 ```
 
 **Windows PowerShell**
@@ -25,29 +34,13 @@ python3 -m venv .venv
 ```powershell
 py -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -e .
-.\.venv\Scripts\python.exe -m cases
 ```
-
-預期看到 8 筆 `PASS`。其中 7 題會執行健檢與週報，另 1 題用合成數字驗算 Google AI 點擊占比。想先測自己的 AI，可單獨提供[題目](cases/questions.json)，再對照[解答](cases/answers.json)。
-
-執行 `python -m cases --html weekly-quiz.html` 可產生四題中英雙語互動範例，用瀏覽器在本機開啟。Run the same command to generate a standalone bilingual quiz.
-
-[查看案例與預期結果](cases/README.md) · [連接本機 MCP](#連接本機-mcp) · [使用自己的網站](#使用自己的網站)
 
 ## 連接本機 MCP
 
 讓 Claude Code、Codex、Cursor 或 Claude Desktop 以 stdio 啟動專案虛擬環境的 Python，參數為 `-m seo_pulse_mcp.server`。預設使用 `SEO_PULSE_CONNECTOR=fixture`，只讀取內建的 `example.com` 合成資料。SEO Pulse 本身不呼叫模型 API。
 
-MCP 使用另一組樣本，只有 2026-09-28 至 2026-10-11 這 14 天。連線後，請 AI 依下表呼叫兩次 `weekly_report`，看看結束日差一天有什麼影響。
-
-| MCP 呼叫 | GSC 站級點擊（上週 → 本週） | 週報可以怎麼寫 |
-|---|---:|---|
-| `weekly_report(end_date="2026-10-12")` | 64 → 24 | 本週只回傳 6 天，保留兩期觀測值，暫緩計算週變化。 |
-| `weekly_report(end_date="2026-10-11")` | 70 → 28 | 兩週各有 7 天，本週點擊比上週少 60%。 |
-
-只要任一週的 GSC 站級資料少於 7 天，週報就暫緩比較，也不發出全站點擊下滑（A1）或曝光下滑（A2）警報。即使兩週都完整，A1、A2 還需要本週之前完整的 28 天。上面兩例的基準期都不足，`baseline_weekly_avg` 為 `null`，兩項警報均未評估。GA4 實站資料另依報表品質與時區判斷能否比較。
-
-要核對哪些日期缺資料，可在 JSON 的 `data_scope.gsc` 查看 `returned_days`、`missing_dates` 與 `baseline_days`。若要把週報接進其他流程，請一併讀取 `not_evaluated`，避免把「未評估」當作「檢查正常」。
+連線後，直接在 AI 對話中試用上面的問題。要查自己的網站請完成[唯讀授權](#使用自己的網站)。
 
 ### Codex CLI 與 Claude Code
 
@@ -83,7 +76,22 @@ claude mcp add seo-pulse -e SEO_PULSE_CONNECTOR=fixture -- "/path/to/seo-pulse/.
 
 macOS／Linux 的 `command` 改為 `/path/to/seo-pulse/.venv/bin/python`。套件以 `pip install -e .` 安裝，不需另設 `PYTHONPATH` 或 `cwd`。
 
-[本機週報流程](skill/SKILL.md)列出判讀順序，也可用於 Claude Skills。
+## 驗證回答與判讀規則
+
+伺服器初始化時會提供回覆指引。[站主問答指引](skills/seo-pulse/SKILL.md)可供需要額外指引的 AI 用戶端參考。單題的 `answer` 可直接用作回覆底稿，`metrics`、`periods`、`limits` 供 AI 核對。完整週報由 AI 填寫摘要與建議，直接在對話中呈現。
+
+內建 MCP 示範涵蓋 2026-09-28 至 2026-10-11。可用以下兩次呼叫核對週報是否與上方對話一致。
+
+| MCP 呼叫 | GSC 站級點擊（上週 → 本週） | 週報可以怎麼寫 |
+|---|---:|---|
+| `weekly_report(end_date="2026-10-12")` | 64 → 24 | 本週只回傳 6 天，保留兩期觀測值，暫緩計算週變化。 |
+| `weekly_report(end_date="2026-10-11")` | 70 → 28 | 兩週各有 7 天，本週點擊比上週少 60%。 |
+
+只要任一週的 GSC 站級資料少於 7 天，週報就暫緩比較，也不發出全站點擊下滑（A1）或曝光下滑（A2）警報。即使兩週都完整，A1、A2 還需要本週之前完整的 28 天。上面兩例的基準期都不足，`baseline_weekly_avg` 為 `null`，兩項警報均未評估。GA4 實站資料另依報表品質與時區判斷能否比較。
+
+要核對哪些日期缺資料，可在 JSON 的 `data_scope.gsc` 查看 `returned_days`、`missing_dates` 與 `baseline_days`。若要把週報接進其他流程，請一併讀取 `not_evaluated`，避免把「未評估」當作「檢查正常」。
+
+維護者可在專案根目錄使用安裝好相依套件的 Python 執行 `python -m cases`。這組[離線案例](cases/README.md)有獨立的合成資料，7 組跑健檢與週報，1 組驗算 AI 點擊占比。執行測試不是使用者提問的前置步驟。
 
 ## 工具
 
@@ -233,7 +241,7 @@ $env:SEO_PULSE_CONNECTOR = 'fixture'
 .\.venv\Scripts\python.exe -m seo_pulse_mcp.server serve --transport http --host 127.0.0.1 --port 8000
 ```
 
-開啟[網站健檢示範](http://127.0.0.1:8000/demo)檢視搜尋、流量與重要動作，或[下載示範數據 JSON](http://127.0.0.1:8000/demo/report.json)。兩個網址都接受 `?question=search`、`traffic`、`actions`，只讀取套件內的 `example.com` 樣本。MCP 的 `website_checkup` 可另指定 7 天或 28 天比較。
+將 AI 用戶端連到本機 MCP 端點後，直接在對話中要求使用示範資料查詢搜尋、流量或重要動作。
 
 若要綁定非本機位址（例如 `0.0.0.0`，讓同一網段的其他機器也能連上）：
 

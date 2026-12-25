@@ -7,6 +7,8 @@ description: 站主或行銷人想知道網站流量從哪裡變了、Google 搜
 
 ## 從站主的問題開始
 
+直接在對話交付結果。單題可用 `answer` 作為底稿，依問題對照 `metrics` 和 `limits`，保留來源、期間、示範標示與一個 `next_step`。若對方想查自己的網站卻只連到示範資料，先說明需要設定唯讀資料來源。不要把示範的增減當成他的成效。
+
 若要比較相鄰兩週各管道的工作階段數，直接呼叫一次 `ga4_compare_weeks(end_date=...)`，不先做健檢。依 `sessionDefaultChannelGroup` 分組加總 `current`、`previous` 各期的 `sessions`，核對兩期 `data_quality`。缺列或缺值保留未知，品質受限只列觀測值。
 
 「我的人怎麼變少了？」先看 `website_checkup(question="traffic")`，用工作階段描述造訪次數。問「Google 是不是比較少帶人來？」選 `search`。問「還有人送出表單或購買嗎？」選 `actions`，指出 GA4 能看到的是已設定的重要事件次數。指定日曆月份或任意期間時用底層查詢工具依原日期查詢，別用 28 天代替整個月。

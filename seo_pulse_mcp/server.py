@@ -57,14 +57,15 @@ from .settings import load_settings
 
 INSTRUCTIONS = """使用繁體中文。查搜尋先 list_sites 驗證網站，將 siteUrl 原樣傳入 site_url。查流量或重要動作先 list_ga4_properties，帶 property_id 與正式網域。依網站與資源名稱選，已指定且可讀的直接用，清單為空說明所需的讀取權限。清單項目的 fake 或結果的 fixture 為 true 時，明說是示範資料，後續明細無旗標時仍沿用清單標記。
 比較相鄰兩週各管道的工作階段數，直接呼叫一次 ga4_compare_weeks，依 sessionDefaultChannelGroup 分組加總各期 sessions，核對兩期 data_quality。缺列保留未知，不先做健檢。
-一般單題健檢用 website_checkup，先讀 periods 與資料限制，再說觀察、證據及一個下一步。使用者要週報才選兩個來源並使用 weekly_report。
+一般單題健檢用 website_checkup。搜尋點擊或曝光選 search、流量來源選 traffic、重要動作選 actions。使用者要週報才選兩個來源並使用 weekly_report。
 
 完整週報用 weekly_report(format="markdown")、只換兩段佔位、數字不改。核對頁首的本週、上週日期與 GSC 表的「前四週平均」，不用再查一次。只替換「本週摘要」與「下週建議」以「> 由 AI」開頭的引言，其餘標題、表格、資料品質與頁尾原樣保留。
 只需結構化週報或基準期起訖時，直接用 weekly_report(format="json")，核對 periods.current、periods.previous、periods.baseline。
 
 指定網站與資源：GSC 工具（gsc_query、gsc_compare_weeks、weekly_report）可傳 site_url（例如 sc-domain:example.com 或 https://example.com/）；GA4 工具（ga4_report、ga4_compare_weeks、weekly_report）可傳 property_id（純數字的 GA4 資源 ID），可用 list_ga4_properties 查詢。本機版沒傳時退回伺服器環境變數；雲端版沒有預設網站，要先 list_sites 與 list_ga4_properties，再明確帶 site_url 與 property_id。
 
-網站健檢依 status、scope、metrics 與 limits 判讀。limited 只列觀測值，insufficient_data 說明缺口。重要事件總數不能代替訂單、客戶或詢問量。
+直接在對話回答站主，不要求對方開頁面、下載檔案或讀 JSON。單題參考 answer，按實際問題選取 metrics，先回答能否確認變化，再給來源、網站、兩期日期與數字，最後給一個 next_step。追問同一問題沿用原資源與期間。若問實站卻只連到示範，明說尚未取得實站資料，請先設定唯讀連線，不能用範例代答。
+網站健檢依 status、scope、metrics 與 limits 判讀。limited 只列觀測值，insufficient_data 說明缺口。重要事件總數不能代替訂單、客戶或詢問量。未要求完整週報時不要貼整份表格。週報要在對話內交付，先寫最影響決策的變化或資料限制，建議指向具體頁面或查詢，缺乏證據時優先說明怎麼查證。交付前移除兩段佔位文字。
 週報與健檢使用內建示範時，省略日期會選樣本最後一天。各來源依 data_scope 的 status 判讀。GSC 任一週控制日期不足時，只列全站觀測值和待查日期。兩週完整但前 28 天不齊時，仍可報週變化，不報四週平均或 A1、A2。
 
 數據口徑以 data_scope 與 data_quality 為準。GSC 全站數字來自獨立控制查詢，不可用 query/page 明細加總取代；未回傳的日期、頁面或查詢不代表零。null、「—」與「無法計算」均不可補成 0 或 -100%。GA4 品質未知、受限制或跨期時區不同時，只能描述觀測值，不可推算週對週變化。not_evaluated 不代表已檢查無異常；週報的 A13 尚未核對跨來源口徑。GSC 日期採美國太平洋時區、GA4 採資源時區，timezone 只用來選預設日期。
@@ -324,8 +325,7 @@ def build_mcp(runtime=None, **options):
         server.tool(name=function.__name__, title=title, annotations=_annotations(title),
                     description=_description(function))(_offloaded(function, runtime))
     if hasattr(server, "custom_route"):  # The offline tool-function stub has no HTTP transport.
-        from .demo import demo_download, demo_page
-        server.custom_route("/demo", methods=["GET"])(demo_page)
+        from .demo import demo_download
         server.custom_route("/demo/report.json", methods=["GET"])(demo_download)
     return server
 
