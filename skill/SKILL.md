@@ -8,6 +8,10 @@ description: 以本機 SEO Pulse MCP 的 Google Search Console 與 GA4 資料產
 ## 流程
 站主只問搜尋點擊、流量來源或重要動作時，分別用 `website_checkup` 的 `search`、`traffic` 或 `actions`，參考 `answer` 和 `limits` 直接回覆，保留兩期日期、數字及一個 `next_step`。詢問實站但只連到示範資料時，先說明需要設定唯讀來源。要求完整週報時才走下方週報流程，在對話中交付。
 
+驗算單一變化或只需週報一句話時先用 `website_checkup`。即使附了匯出檔，也照用指定的截止日，核對 `decision.end_date` 與問題一致。缺日先查回傳日期，不以最近完整週取代。資料足夠時依 `decision.priority` 和 `next_step` 提出一個查證動作。點擊下降時分開看曝光、排名與點閱率，找原因仍需其他證據。
+
+問 Google 自然搜尋流量是否造成訂單或詢問變化，選 `google_outcomes`，使用 GA4 正式主機的 google / Organic Search 資料。每百次工作階段的事件數不能代替購買率。先對照事件定義及後台紀錄。問全站重要事件用 `actions`。
+
 若要比較相鄰兩週各管道的工作階段數，直接呼叫一次 `ga4_compare_weeks(end_date=...)`，不先做健檢。依 `sessionDefaultChannelGroup` 分組加總 `current`、`previous` 各期的 `sessions`，核對兩期 `data_quality`。缺列或缺值保留未知，品質受限只列觀測值。
 
 依需求選一種格式，指定週次時傳 `end_date`（該週最後一天，YYYY-MM-DD）。沿用已選好的網站與資源，不自行重算或為了查日期再抓一份。

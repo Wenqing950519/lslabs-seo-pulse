@@ -285,3 +285,9 @@ Google 審核 `analytics.readonly` 期間先備妥公開模式，通過後仍須
 Cloud Run 修訂 `seo-pulse-checkup-040-4ac2d619` 接手全部流量。Cloud Build `a716edbe-2a8e-4be6-bdaa-8e0fba1e5e08` 產生映像 `sha256:26d456ee6e5f061b30cc8e0c4c651b019625b2cd8e8001337c7787a3c0e6c4d7`。上一個正式修訂為 `seo-pulse-brand-20261023`。
 
 發行提交 `c344b390` 已通過 Python 3.10 與 3.13 的 CI，每版各通過 327 項測試，專用 Firestore 整合測試依設定略過。Claude 與 OpenAI 安裝檔已從公開發行頁下載並核對 SHA-256。[CI 結果](https://github.com/Wenqing950519/lslabs-seo-pulse/actions/runs/46251426467) · [0.4.0 安裝檔](https://github.com/Wenqing950519/lslabs-seo-pulse/releases/tag/v0.4.0)
+
+# 2026-12-26　0.5.0 自建 MCP 與站主問答
+
+單題健檢和完整週報共用日期與資料品質判讀。搜尋缺日保留觀測值，前四週不足時不計算基準平均或 A1、A2。健檢回傳回答底稿和查證優先順序。新增 `google_outcomes`，用 GA4 正式主機的 Google 自然搜尋工作階段與關鍵事件，區分事件、訂單與待驗證的因果。
+
+README 以本機 MCP 為主，新增可離線執行的案例庫。移除 `/demo` 展示頁，保留 `/demo/report.json` 合成樣本。升級後重新安裝並重啟 MCP 用戶端，更新工具定義。

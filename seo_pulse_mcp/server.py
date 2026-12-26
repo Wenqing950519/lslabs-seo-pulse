@@ -57,10 +57,12 @@ from .settings import load_settings
 
 INSTRUCTIONS = """使用繁體中文。查搜尋先 list_sites 驗證網站，將 siteUrl 原樣傳入 site_url。查流量或重要動作先 list_ga4_properties，帶 property_id 與正式網域。依網站與資源名稱選，已指定且可讀的直接用，清單為空說明所需的讀取權限。清單項目的 fake 或結果的 fixture 為 true 時，明說是示範資料，後續明細無旗標時仍沿用清單標記。
 比較相鄰兩週各管道的工作階段數，直接呼叫一次 ga4_compare_weeks，依 sessionDefaultChannelGroup 分組加總各期 sessions，核對兩期 data_quality。缺列保留未知，不先做健檢。
-一般單題健檢用 website_checkup。搜尋點擊或曝光選 search、流量來源選 traffic、重要動作選 actions。使用者要週報才選兩個來源並使用 weekly_report。
+單題、驗算週變化、寫一句週報都先用 website_checkup。點擊選 search，來源選 traffic，事件選 actions，Google 自然流量與訂單選 google_outcomes。end_date 照抄指定截止日，缺日也不前移。
 
 完整週報用 weekly_report(format="markdown")、只換兩段佔位、數字不改。核對頁首的本週、上週日期與 GSC 表的「前四週平均」，不用再查一次。只替換「本週摘要」與「下週建議」以「> 由 AI」開頭的引言，其餘標題、表格、資料品質與頁尾原樣保留。
 只需結構化週報或基準期起訖時，直接用 weekly_report(format="json")，核對 periods.current、periods.previous、periods.baseline。
+
+回覆前核對 periods.current.end 等於使用者指定日期，不符就以指定日重查。缺日先查缺日，勿補零、改期或另推週跌幅。用 decision 決定第一步。問訂單或詢問量先對照事件與後台，不推斷流量造成訂單變化。僅在需要明細或自訂區間時查底層資料。
 
 指定網站與資源：GSC 工具（gsc_query、gsc_compare_weeks、weekly_report）可傳 site_url（例如 sc-domain:example.com 或 https://example.com/）；GA4 工具（ga4_report、ga4_compare_weeks、weekly_report）可傳 property_id（純數字的 GA4 資源 ID），可用 list_ga4_properties 查詢。本機版沒傳時退回伺服器環境變數；雲端版沒有預設網站，要先 list_sites 與 list_ga4_properties，再明確帶 site_url 與 property_id。
 
@@ -146,7 +148,8 @@ def list_ga4_properties() -> list[dict]:
 @_tool("查詢 GSC 數據")
 def gsc_query(start_date: str, end_date: str, dimensions: list[str],
               filters: dict | None = None, site_url: str | None = None) -> list[dict]:
-    """Inclusive ISO dates in GSC's America/Los_Angeles timezone; exact-match filters.
+    """明細或自訂期間專用。判斷搜尋點擊有無變化、覆核兩週百分比，先用 website_checkup(search)。
+    Inclusive ISO dates in GSC's America/Los_Angeles timezone; exact-match filters.
 
     query/page rows may omit traffic and must not be summed as site totals.
     Use unfiltered dimensions=["date"] for property totals; missing rows are not confirmed zeros.
@@ -174,7 +177,8 @@ def _ga4_request(property_id, production_hosts, site_url):
 def ga4_report(start_date: str, end_date: str, property_id: str | None = None,
                production_hosts: list[str] | str | None = None, site_url: str | None = None,
                include_metadata: bool = False) -> list[dict] | dict:
-    """Return GA4 rows after excluding local and configured test hosts.
+    """自訂區間明細。網站流量或訂單判讀先用 website_checkup，核對 Google 自然流量與訂單選 google_outcomes。
+    Return GA4 rows after excluding local and configured test hosts.
 
     property_id: 選填，純數字的 GA4 資源 ID；省略時使用伺服器環境變數 SEO_PULSE_GA4_PROPERTY_ID。
     production_hosts: 選填，正式網域清單（list 或逗號分隔字串）；省略時從 site_url 推導，
@@ -201,7 +205,8 @@ def week_ranges(end_date):
 @_tool("比較 GSC 週對週")
 def gsc_compare_weeks(end_date: str, dimensions: list[str] | None = None,
                       filters: dict | None = None, site_url: str | None = None) -> dict:
-    """Compare seven days ending on end_date with preceding seven days.
+    """搜尋詞或頁面追查。全站週變動、部分週與報告措辭請先用 website_checkup(search)。
+    Compare seven days ending on end_date with preceding seven days.
 
     site_url: 選填，用法與 gsc_query 相同。
     預設為不完整的 query/page 診斷明細，不是全站總數；查全站請傳 dimensions=["date"] 且不加 filters。
@@ -216,7 +221,8 @@ def gsc_compare_weeks(end_date: str, dimensions: list[str] | None = None,
 @_tool("比較 GA4 週對週")
 def ga4_compare_weeks(end_date: str, property_id: str | None = None,
                       production_hosts: list[str] | str | None = None, site_url: str | None = None) -> dict:
-    """Compare filtered GA4 rows for adjacent inclusive seven-day windows.
+    """逐管道列出工作階段才用。Google 流量與訂單的關係先用 website_checkup(google_outcomes)。
+    Compare filtered GA4 rows for adjacent inclusive seven-day windows.
 
     property_id、production_hosts、site_url：選填，用法與 ga4_report 相同。
     data_quality 保留每期 Google 品質 metadata；日期依各期 GA4 資源時區。
@@ -245,15 +251,16 @@ def detect_anomalies(current: dict, previous: dict, rules: dict | None = None) -
 FIXTURE_IGNORED = "示範資料：已忽略 site_url／property_id／production_hosts，內容固定為 example.com 的假資料。"
 
 
-@_tool("網站健檢")
-def website_checkup(question: Literal["traffic", "search", "actions"], days: Literal[7, 28] = 7,
+@_tool("站主提問首選 · 核對變化、診斷與第一步")
+def website_checkup(question: Literal["traffic", "search", "actions", "google_outcomes"], days: Literal[7, 28] = 7,
                     end_date: str | None = None, site_url: str | None = None, property_id: str | None = None,
                     production_hosts: list[str] | str | None = None) -> dict:
-    """Answer one site-owner question and give evidence and a next step. Use search for Google
-    search visibility and clicks (GSC site_url); traffic for changes in acquisition channels,
-    or actions for tracked key events (GA4 property_id and site_url or production_hosts).
-    Compare adjacent 7- or 28-day periods; end_date is inclusive. The sample defaults to its
-    last recorded date. For a full editorial weekly report use weekly_report instead.
+    """FIRST choice for site-owner questions, checking claims and one-line weekly summaries.
+    單題先用此工具，附了匯出資料也一樣。判斷搜尋點擊跌幅、能否寫進週報、先查哪裡選 search（GSC site_url）。
+    查流量管道選 traffic，重要動作選 actions。核對 Google 自然搜尋流量、訂單或因果說法選 google_outcomes，
+    會一起回傳工作階段、關鍵事件與每百次事件數。這三項使用 GA4 property_id 及 site_url 或 production_hosts。
+    end_date 必須沿用使用者指定的截止日（含當日），即使匯出檔提早結束也不可改期。比較相鄰各 7 或 28 天。
+    先核對 periods.current.end，讀 decision、answer、next_step。僅限整份週報才用 weekly_report。
     """
     defaults = load_settings()
     site_url = validate_site_url(site_url)
@@ -276,12 +283,12 @@ def weekly_report(end_date: str | None = None, top_n: int = 20,
                   format: Literal["json", "markdown"] = "json",
                   site_url: str | None = None, property_id: str | None = None,
                   production_hosts: list[str] | str | None = None) -> dict | str:
-    """產生週報資料（建議優先使用）。伺服器端一次抓取本週、上週與前四週 GSC／GA4，
+    """僅限使用者要求完整週報。驗算、撰寫週報一句話或站主單題先用 website_checkup。伺服器端一次抓取本週、上週與前四週 GSC／GA4，
     清理測試主機、計算 baseline 週平均並套用適用的 A1–A14 規則，只回傳精簡結果。
     GSC 全站用獨立 date-only 控制查詢；query/page 僅診斷明細。GA4 品質 metadata
     與來源時區另列；空資料為 null，不推定零。未核對跨來源範圍時不評估 A13。
 
-    end_date: ISO 日期（YYYY-MM-DD），本週最後一天；省略時用報告時區今天減 GSC 延遲天數。
+    end_date: ISO 日期（YYYY-MM-DD），本週最後一天；省略時示範用樣本最後一日，實站用報告時區今天減 GSC 延遲天數。
     top_n: 回傳的異常筆數上限（依優先序排序），findings_total 為總數。
     site_url: 選填，GSC 網站（sc-domain: 或 http(s):// 開頭）；省略時退回環境變數
     SEO_PULSE_GSC_SITE_URL。

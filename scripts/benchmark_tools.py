@@ -38,7 +38,7 @@ EXPECTED = {
     "cold_weekly": (REPORT_DIGEST, REPORT_CALLS),
     "three_retries": (REPORT_DIGEST, REPORT_CALLS),
     "cached_weekly": (REPORT_DIGEST, {}),
-    "select_then_check": ("c43e7382eb98e39262b98c258b3d205162faffdd64b4bce01008900d5851b45d",
+    "select_then_check": ("e2cf36531595782f2d2a36fcefa996dedacf8b579c13c5e8bdeff4def862806a",
                           {"list_sites": 1, "query": 1}),
     "empty_weekly": ("76d03719b3f0c3ea0ecbdfe1253eb1329870303d551722e056f30095157b9a8e", REPORT_CALLS),
 }

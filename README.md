@@ -18,6 +18,19 @@ SEO Pulse 是開源、可自建的唯讀 MCP 伺服器。它向 AI 提供 Google
 
 也可以直接問「哪個管道的造訪次數變動最大？」、「重要事件變少，能判斷訂單也變少嗎？」或「請給我截至 10 月 11 日的繁中週報，列出下週最該查的事」。範例數字來自內建合成資料，實際措辭由 AI 決定。
 
+## 0.5.0 如何決定先查哪裡
+
+AI 收到站主的單一問題時，優先呼叫 `website_checkup`，把使用者指定的最後一天原樣傳入 `end_date`。例如「這週可以報點擊下降嗎？」只需查 `search`。就算提問提到週報，只想拿到一句話也走這個流程。
+
+| 想確認的事 | 先查什麼 | 判斷依據 |
+|---|---|---|
+| 點擊跌幅能放進週報嗎？ | `search` | 先對照兩期日期。缺日先查回傳範圍，保留原截止日 |
+| 兩期都完整，點擊掉在哪裡？ | `search` | 點擊與曝光都下降，先找曝光減少的頁面並核對排名。曝光沒少，先查點閱率。全站指標本身不能證明起因 |
+| Google 自然流量下降，訂單也變少嗎？ | `google_outcomes` | 只看 GA4 正式主機的 Google 自然搜尋來源。核對關鍵事件、每百次工作階段事件數，再查購買定義與後台訂單 |
+| 各管道或全部重要動作如何變化？ | `traffic` 或 `actions` | 查 GA4 的工作階段或關鍵事件，留意正式主機與資料品質 |
+
+`decision` 提供 `priority`、`end_date`、`days_per_period` 與 `can_compare`。AI 須核對工具的截止日與問題一致，再依 `answer` 和 `next_step` 回覆。每百次工作階段的事件數可以超過 100，同一次造訪也可能發生多次事件。這個數字無法單獨證明訂單數或因果關係。
+
 ## 安裝本機 MCP
 
 使用 Python 3.10 以上版本，在專案根目錄執行。首次安裝需下載相依套件。預設使用 example.com 示範資料，不需要 Google 帳號。要查真實成效，請完成[網站授權](#使用自己的網站)。
@@ -95,11 +108,11 @@ macOS／Linux 的 `command` 改為 `/path/to/seo-pulse/.venv/bin/python`。套�
 
 ## 工具
 
-主要工具：`weekly_report(end_date=None, top_n=20, format="json")`。`format="markdown"` 時回傳排好版的繁中週報：標題、期間、關鍵數字、資料品質、依 P0/P1/P2 分組的發現、熱門頁面與查詢都由程式產生，AI 只替換「本週摘要」與「下週建議」兩段的佔位文字，數字不經 AI 轉抄。JSON 模式由伺服器端抓取本週、上週與前四週 baseline，保留來源口徑與 GA4 品質資訊，套用符合資料條件的 A1–A14 後回傳：`periods`、`totals`、`data_scope`、`data_quality`、`top_pages`／`top_queries`、依優先序排序的 `findings`（最多 `top_n` 筆，`findings_total` 為總數）、`priority_counts`、`not_evaluated` 與 `warnings`。
+完整週報用 `weekly_report(end_date=None, top_n=20, format="json")`。`format="markdown"` 時回傳排好版的繁中週報：標題、期間、關鍵數字、資料品質、依 P0/P1/P2 分組的發現、熱門頁面與查詢都由程式產生，AI 只替換「本週摘要」與「下週建議」兩段的佔位文字，數字不經 AI 轉抄。JSON 模式由伺服器端抓取本週、上週與前四週 baseline，保留來源口徑與 GA4 品質資訊，套用符合資料條件的 A1–A14 後回傳：`periods`、`totals`、`data_scope`、`data_quality`、`top_pages`／`top_queries`、依優先序排序的 `findings`（最多 `top_n` 筆，`findings_total` 為總數）、`priority_counts`、`not_evaluated` 與 `warnings`。
 
 省略 `end_date` 時，內建樣本預設以 2026-10-11 結束。查自己的網站時，則以 `SEO_PULSE_TIMEZONE` 的今天減 `SEO_PULSE_GSC_LAG_DAYS` 天選定日期。這個設定不會轉換來源資料的日界線：GSC 使用美國太平洋時區（`America/Los_Angeles`），GA4 使用各資源的 `time_zone`；兩者另列在 `data_scope`。baseline 是本週之前 28 天（含上週）的點擊／曝光總數除以 4；CTR 以該期間點擊除以曝光計算，平均排名以曝光加權，兩者不取每週或每日比率的算術平均。
 
-單題健檢：`website_checkup(question, days=7, end_date=None, site_url=None, property_id=None, production_hosts=None)`。`question` 為 `search`（Google 搜尋的曝光與點擊，需要 `site_url`）、`traffic`（流量來源的變化）或 `actions`（重要事件；後兩者需要 `property_id`，並以 `site_url` 或 `production_hosts` 指定正式網域），比較相鄰的 7 或 28 天，回傳觀察、證據與一個下一步。要完整週報時改用 `weekly_report`。
+單題健檢：`website_checkup(question, days=7, end_date=None, site_url=None, property_id=None, production_hosts=None)`。`question` 為 `search`（Google 搜尋的曝光與點擊，需要 `site_url`）、`traffic`（流量來源的變化）、`actions`（重要事件）或 `google_outcomes`（Google 自然搜尋工作階段與關鍵事件）。後三者需要 `property_id`，並以 `site_url` 或 `production_hosts` 指定正式網域。比較相鄰的 7 或 28 天，回傳觀察、證據與一個下一步。要完整週報時改用 `weekly_report`。
 
 追查用工具：`list_sites`、`list_ga4_properties`、`gsc_query(start_date,end_date,dimensions,filters,site_url)`、`gsc_compare_weeks(end_date,dimensions,filters,site_url)`、`ga4_report(start_date,end_date,property_id,production_hosts,site_url,include_metadata)`、`ga4_compare_weeks(end_date,property_id,production_hosts,site_url)`、`detect_anomalies(current,previous,rules)`。`list_ga4_properties` 透過 Google Analytics Admin API 列出可讀的 GA4 資源，GCP 專案需啟用該 API。日期為 ISO 格式且包含起訖日；比較工具取結束日起 7 天及前 7 天。GSC 維度支援 date/query/page、filters 為等值字典。`ga4_report` 預設保留原本的 rows 清單介面，判讀前請使用 `include_metadata=True` 取得 rows 與 `data_quality`；`ga4_compare_weeks` 會保留兩期品質資訊。資料量大或需要完整週報時請用 `weekly_report`。
 
@@ -256,7 +269,7 @@ $env:SEO_PULSE_CONNECTOR = 'fixture'
 不自動更新；工具描述有任何改變都會換新版本號，指紋見 tool-contract.json。
 
 - 要確認是否有新版，請開啟 GitHub master 上的 [`tool-contract.json`](https://github.com/Wenqing950519/lslabs-seo-pulse/blob/master/tool-contract.json)，比對 `version` 與 `fingerprint` 和你本機的副本。
-- 若不同，請先看變更紀錄。以 `pip install -e .` 安裝且追蹤遠端主分支的使用者，確認工作樹乾淨後可執行 `git pull --ff-only`。若相依套件改變，請重跑原安裝指令。更新後重新啟動 MCP。
+- 若不同，請先看變更紀錄。以 `pip install -e .` 安裝且追蹤遠端主分支的使用者，確認工作樹乾淨後可執行 `git pull --ff-only`。升級到 0.5.0 請重跑原安裝指令，讓套件版本與工具定義一致。更新後重新啟動 MCP，讓用戶端重新載入工具。舊的 /demo 展示頁已移除，原有 JSON 樣本仍可取得。
 - 升級 `mcp` 或 `pydantic` 之後，若 `tool-contract.json` 的指紋改變，也算一次版本變更，要換新版本號。
 - `.venv/bin/python scripts/generate_tool_contract.py --check` 可驗證本機伺服器是否與自己的合約一致。
 

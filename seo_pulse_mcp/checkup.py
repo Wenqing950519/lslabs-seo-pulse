@@ -12,11 +12,13 @@ QUESTIONS = {
     "traffic": "最近是哪個管道帶來的流量變了？",
     "search": "Google 搜尋帶來的點擊變少了嗎？",
     "actions": "訪客在網站上完成的重要動作變少了嗎？",
+    "google_outcomes": "Google 自然搜尋的造訪和關鍵事件如何變化，能確認訂單變化嗎？",
 }
 METRIC_NOTES = {
     "search": "曝光、點擊與點閱率描述 Google 搜尋結果；變化原因需要再查。",
     "traffic": "一次造訪以一個工作階段計。管道比較只涵蓋兩期都有回傳的管道。",
     "actions": "關鍵事件合計涵蓋此資源設定的所有重要動作。實際詢問或訂單數仍需核對事件名稱和業務紀錄。",
+    "google_outcomes": "每百次工作階段的關鍵事件數可以超過 100，無法據此判定訂單、流量品質或因果。",
 }
 
 
@@ -44,9 +46,7 @@ def _search_checkup(result, gsc, settings, days):
         result["scope"]["missing_dates"] = missing
         result["limits"].append(f'每期 {days} 天，前期回傳 {counts["previous"]} 天、本期 {counts["current"]} 天。'
                                 f'{"、".join(missing["previous"] + missing["current"])} 未回傳資料。')
-    keys = ("clicks", "impressions", "ctr")
-    next_step = "比較兩期的頁面和搜尋詞，先看哪些頁面少了曝光，或曝光仍在但點擊變少。"
-    return keys, before, after, next_step
+    return ("clicks", "impressions", "ctr", "position"), before, after
 
 
 def _ga4_scope(result, ga4, settings, sample_dates):
@@ -73,6 +73,8 @@ def _ga4_scope(result, ga4, settings, sample_dates):
 
 
 def _ga4_metrics(result, question, older, newer):
+    if question == "google_outcomes":
+        return _google_outcomes(result, older, newer)
     key, column = ("sessions", "sessions") if question == "traffic" else ("key_events", "keyEvents")
     keys = (key,)
     before = {key: sum(row[column] for row in older) if older else None}
@@ -84,15 +86,60 @@ def _ga4_metrics(result, question, older, newer):
             channel = max(paired, key=lambda name: abs(new[name] - old[name]))
             if new[channel] != old[channel]:
                 result["channel_change"] = {"channel": channel, "previous": old[channel], "current": new[channel]}
-        next_step = "查看變動管道的來源與活動記錄，核對宣傳時間或流量標記是否改變。"
-    else:
-        next_step = "請網站管理者確認送出表單或完成購買時記錄的事件名稱，再與同期間的表單或訂單明細核對。"
-    return keys, before, after, next_step
+    return keys, before, after
+
+
+def _google_totals(rows):
+    google = [row for row in rows if row.get("sessionSource") == "google"
+              and row.get("sessionDefaultChannelGroup") == "Organic Search"]
+    return {key: sum(row[column] for row in google) if google and all(
+        row.get(column) is not None for row in google) else None
+        for key, column in (("sessions", "sessions"), ("key_events", "keyEvents"))}
+
+
+def _google_outcomes(result, older, newer):
+    result["scope"].update(session_source="google", channel="Organic Search")
+    before, after = _google_totals(older), _google_totals(newer)
+    if None in before.values() or None in after.values():
+        result["status"] = "insufficient_data"
+        result["limits"].append("至少一期缺少 Google 自然搜尋列或必要欄位，未回傳的數字未知。")
+    for totals in (before, after):
+        sessions = totals["sessions"]
+        totals["events_per_100_sessions"] = (100 * totals["key_events"] / sessions
+                                             if sessions and result["status"] == "comparable" else None)
+    return tuple(before), before, after
+
+
+def _search_priority(metrics):
+    clicks, impressions = metrics["clicks"], metrics["impressions"]
+    if clicks["current"] >= clicks["previous"]:
+        return "monitor", "按頁面比較點擊與曝光，確認全站趨勢是否掩蓋了個別頁面的下滑。"
+    if impressions["current"] < impressions["previous"]:
+        return "inspect_visibility", "先找曝光減少最多的頁面，再核對該頁搜尋詞的排名變化。"
+    return "inspect_ctr", "先找曝光持平或增加、點閱率卻下降的搜尋詞，核對對應的搜尋結果與排名。"
+
+
+def _priority(result, outside_sample):
+    question = result["question"]
+    if result["status"] != "comparable" and question == "search":
+        missing = result["scope"]["missing_dates"]
+        dates = missing["previous"] + missing["current"]
+        target = "、".join(dates) if len(dates) <= 3 else "上述未回傳日期"
+        return "check_coverage", f"先到 Search Console 確認 {target} 的全站資料是否已回傳，再按原日期比較。"
+    if outside_sample:
+        return "check_coverage", "先確認示範資料的日期範圍，保留原截止日，待資料齊全再比較。"
+    if result["status"] != "comparable":
+        return "check_quality", "先核對 GA4 的正式主機、來源、資料品質提示和資源時區。"
+    if question == "search":
+        return _search_priority(result["metrics"])
+    if question == "traffic":
+        return "inspect_channels", "查看變動管道的來源與活動記錄，核對宣傳時間或流量標記是否改變。"
+    return "verify_outcomes", "先確認購買或表單事件的定義，再按相同期間及來源與後台訂單或詢問明細核對。"
 
 
 def build_checkup(question, gsc, ga4, settings, end_date=None, days=7):
     if question not in QUESTIONS or days not in (7, 28):
-        raise ValueError("請選 search、traffic 或 actions，期間為 7 或 28 天。")
+        raise ValueError("請選 search、traffic、actions 或 google_outcomes，期間為 7 或 28 天。")
     fixture = settings.connector == "fixture"
     sample_dates = comparison.sample_dates(ga4, settings) if question != "search" else None
     if sample_dates:
@@ -107,20 +154,16 @@ def build_checkup(question, gsc, ga4, settings, end_date=None, days=7):
     result = {"question": question, "fixture": fixture, "periods": {"previous": previous, "current": current},
               "limits": [], "channel_change": None}
     if question == "search":
-        keys, before, after, next_step = _search_checkup(result, gsc, settings, days)
+        keys, before, after = _search_checkup(result, gsc, settings, days)
     else:
         older, newer = _ga4_scope(result, ga4, settings, sample_dates)
-        keys, before, after, next_step = _ga4_metrics(result, question, older, newer)
+        keys, before, after = _ga4_metrics(result, question, older, newer)
     result["metrics"] = {key: {"previous": before[key], "current": after[key],
                                "change_pct": _change(after[key], before[key]) if result["status"] == "comparable" else None}
                          for key in keys}
-    if result["status"] == "insufficient_data":
-        next_step = "至少一期沒有回傳資料。先核對所選網站與日期，或改看較長期間。"
-    elif outside_sample:
-        next_step = "請選擇兩期皆落在示範資料涵蓋日期內的區間，再比較變化。"
-    elif result["status"] == "limited":
-        next_step = ("在 Search Console 對照相同網站與日期的成效報表，確認兩期涵蓋的日期。"
-                     if question == "search" else "先核對 GA4 的資料品質提示和資源時區，本次僅列出已觀測的數字。")
+    priority, next_step = _priority(result, outside_sample)
+    result["decision"] = {"priority": priority, "end_date": current["end"],
+                          "days_per_period": days, "can_compare": result["status"] == "comparable"}
     result["next_step"] = next_step
     result["answer"] = render_checkup(result)
     result["limits"].append(METRIC_NOTES[question])

@@ -47,10 +47,30 @@ def _verdict(metric, values, status):
     return f"{metric}比前期{direction} {amount}。"
 
 
+def _checkup_evidence(result):
+    metrics = result["metrics"]
+    if result["question"] == "google_outcomes":
+        events, rate = metrics["key_events"], metrics["events_per_100_sessions"]
+        values = f'關鍵事件前期 {_number(events["previous"])} 次，本期 {_number(events["current"])} 次。'
+        if rate["previous"] is not None and rate["current"] is not None:
+            values += f'每百次工作階段分別有 {_number(rate["previous"])} 和 {_number(rate["current"])} 次關鍵事件。'
+        return values + "事件合計無法證明訂單變化或因果關係。"
+    if result["question"] != "search" or not result["decision"]["can_compare"]:
+        return ""
+    labels = (("impressions", "曝光", _number), ("position", "平均排名", _position), ("ctr", "點閱率", _percent))
+    changes = []
+    for key, label, fmt in labels:
+        pair = metrics[key]
+        if pair["previous"] is not None and pair["current"] is not None:
+            changes.append(f'{label} {fmt(pair["previous"])} → {fmt(pair["current"])}')
+    return "，".join(changes) + "。" if changes else ""
+
+
 def render_checkup(result):
     """Use only the selected source. Never calculate a missing change from raw counts."""
     key, label = {"search": ("clicks", "Google 搜尋點擊"), "traffic": ("sessions", "工作階段"),
-                  "actions": ("key_events", "GA4 記錄的關鍵事件")}[result["question"]]
+                  "actions": ("key_events", "GA4 記錄的關鍵事件"),
+                  "google_outcomes": ("sessions", "Google 自然搜尋工作階段")}[result["question"]]
     values = result["metrics"][key]
     marker = "【示範資料】" if result["fixture"] else ""
     parts = [marker + _verdict(label, values, result["status"])]
@@ -60,6 +80,7 @@ def render_checkup(result):
         count = "次數未知" if values[period] is None else f"記錄到 {_number(values[period])} 次"
         observations.append(f'{dates["start"]} 至 {dates["end"]} {count}')
     parts.append(f'依據 {result["source"]} 的 {result["site"]} 資料，' + "，".join(observations) + "。")
+    parts.append(_checkup_evidence(result))
     channel = result["channel_change"]
     if channel:
         name = "自然搜尋" if channel["channel"] == "Organic Search" else channel["channel"]

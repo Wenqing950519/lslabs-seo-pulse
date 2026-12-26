@@ -9,6 +9,10 @@ description: 站主或行銷人想知道網站流量從哪裡變了、Google 搜
 
 直接在對話交付結果。單題可用 `answer` 作為底稿，依問題對照 `metrics` 和 `limits`，保留來源、期間、示範標示與一個 `next_step`。若對方想查自己的網站卻只連到示範資料，先說明需要設定唯讀資料來源。不要把示範的增減當成他的成效。
 
+驗算單一變化或只需週報一句話時先用 `website_checkup`。即使附了匯出檔，也照用指定的截止日，核對 `decision.end_date` 與問題一致。缺日先查回傳日期，不以最近完整週取代。資料足夠時依 `decision.priority` 和 `next_step` 提出一個查證動作。點擊下降時分開看曝光、排名與點閱率，找原因仍需其他證據。
+
+問 Google 自然搜尋流量是否造成訂單或詢問變化，選 `google_outcomes`，使用 GA4 正式主機的 google / Organic Search 資料。每百次工作階段的事件數不能代替購買率。先對照事件定義及後台紀錄。問全站重要事件用 `actions`。
+
 若要比較相鄰兩週各管道的工作階段數，直接呼叫一次 `ga4_compare_weeks(end_date=...)`，不先做健檢。依 `sessionDefaultChannelGroup` 分組加總 `current`、`previous` 各期的 `sessions`，核對兩期 `data_quality`。缺列或缺值保留未知，品質受限只列觀測值。
 
 「我的人怎麼變少了？」先看 `website_checkup(question="traffic")`，用工作階段描述造訪次數。問「Google 是不是比較少帶人來？」選 `search`。問「還有人送出表單或購買嗎？」選 `actions`，指出 GA4 能看到的是已設定的重要事件次數。指定日曆月份或任意期間時用底層查詢工具依原日期查詢，別用 28 天代替整個月。
